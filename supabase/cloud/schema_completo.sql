@@ -676,3 +676,10 @@ CREATE INDEX IF NOT EXISTS idx_fichas_modelo ON fichas_tecnicas(admissao_modelo_
 CREATE INDEX IF NOT EXISTS idx_vagas_contratada ON vagas(candidatura_contratada_id);
 CREATE INDEX IF NOT EXISTS idx_aprovacoes_tenant ON aprovacoes_solicitacao(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_admissao_docs_tenant ON admissao_documentos(tenant_id);
+
+-- Status da candidatura: só os valores que o código usa (um erro de digitação deixaria de entrar sem aviso)
+ALTER TABLE candidaturas ALTER COLUMN status SET DEFAULT 'Pendente';
+ALTER TABLE candidaturas DROP CONSTRAINT IF EXISTS candidaturas_status_check;
+ALTER TABLE candidaturas ADD CONSTRAINT candidaturas_status_check CHECK (status IN (
+    'Pendente', 'Avaliado', 'Erro na Avaliação', 'Selecionado', 'Em_Entrevistas',
+    'Aprovado_Entrevistas', 'Reprovado', 'Contratado', 'Banco_Talentos'));
