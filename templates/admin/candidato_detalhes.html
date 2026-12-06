@@ -59,7 +59,7 @@
                 </div>
                 <div
                     class="flex items-center bg-slate-50 dark:bg-slate-900/50 px-4 py-2 rounded-lg border border-slate-100 dark:border-slate-700 transition-colors">
-                    <i class="fa-solid fa-phone text-slate-400 mr-3"></i> {{ candidato.telefone }}
+                    <i class="fa-solid fa-phone text-slate-400 mr-3"></i> {{ candidato.telefone or 'Sem telefone' }}
                 </div>
                 <div
                     class="flex items-center bg-slate-50 dark:bg-slate-900/50 px-4 py-2 rounded-lg border border-slate-100 dark:border-slate-700 transition-colors">
@@ -208,7 +208,7 @@
                 class="font-bold text-slate-900 dark:text-white mb-4 text-lg border-b border-slate-100 dark:border-slate-700 pb-2 transition-colors">
                 Decisão de RH</h3>
 
-            {% if candidato.status == 'Avaliado' %}
+            {% if candidato.status in ('Pendente', 'Avaliado', 'Erro na Avaliação', 'Banco_Talentos') %}
             <form action="{{ url_for('admin.candidato_selecionar', id=candidato.id) }}" method="POST" class="mb-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit"

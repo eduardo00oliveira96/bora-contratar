@@ -764,7 +764,7 @@ function enviarAcao(acao, feedback, agendadoPara) {
   .then(r => r.json())
   .then(d => {
     if (d.ok) {
-      window.location.href = '{{ url_for("entrevista.pipeline", id=candidato.vaga_id) }}';
+      window.location.href = d.redirect || '{{ url_for("entrevista.pipeline", id=candidato.vaga_id) }}';
     } else {
       document.getElementById('acaoErro').textContent = d.erro || 'Erro ao executar ação.';
       document.getElementById('acaoErro').classList.remove('hidden');

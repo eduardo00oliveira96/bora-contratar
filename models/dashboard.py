@@ -44,7 +44,7 @@ def get_kpis():
     vagas_data = _dados(tenant_id)['vagas']
 
     vagas_ativas = sum(1 for v in vagas_data if v.get('status_vaga') in ('publicada', 'em_recrutamento', 'em_entrevistas'))
-    vagas_encerradas = sum(1 for v in vagas_data if v.get('status_vaga') == 'encerrada')
+    vagas_encerradas = sum(1 for v in vagas_data if v.get('status_vaga') in ('encerrada', 'concluida'))
     total_vagas = len(vagas_data)
 
     cand_data = _dados(tenant_id)['candidaturas']
