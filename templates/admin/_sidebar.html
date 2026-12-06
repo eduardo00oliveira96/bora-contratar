@@ -1,0 +1,104 @@
+{#- Sidebar do painel admin. O menu vem de src/navegacao.py (menu_admin). -#}
+{% set papel = g.usuario.papel if g.usuario else '' %}
+{% set nome = g.usuario.nome if g.usuario else '' %}
+{% set iniciais = nome[:1]|upper if nome else '?' %}
+{% set empresa = g.usuario.tenants.nome if g.usuario and g.usuario.tenants else '' %}
+
+{% macro badge(item) -%}
+  {%- if item.badge == 'notificacoes' -%}
+    {%- set nao_lidas = notificacoes_nao_lidas() -%}
+    {%- if nao_lidas and nao_lidas > 0 -%}
+      <span class="sidebar-badge ml-auto min-w-[1.25rem] text-center px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-500 text-white"
+            aria-label="{{ nao_lidas }} não lidas">{{ '99+' if nao_lidas > 99 else nao_lidas }}</span>
+    {%- endif -%}
+  {%- elif item.badge and item.badge.startswith('=') -%}
+    <span class="sidebar-badge ml-auto px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-brand-600/20 text-brand-400 border border-brand-600/30">{{ item.badge[1:] }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+<aside id="sidebar" aria-label="Menu principal"
+       class="fixed md:static inset-y-0 left-0 z-50 w-64 flex-shrink-0 bg-slate-900 text-white flex flex-col -translate-x-full md:translate-x-0">
+
+  <!-- Marca -->
+  <div class="sb-head flex items-center justify-between h-16 px-4 border-b border-white/5 flex-shrink-0">
+    <a href="{{ url_for('admin.dashboard') }}" class="flex items-center gap-3 min-w-0" aria-label="Ir para o início">
+      <span class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-brand-600/20">
+        <img src="{{ url_for('static', filename='Logo-maleta.png') }}" alt="" class="w-5 h-auto brightness-0 invert">
+      </span>
+      <span class="sidebar-logo-text min-w-0 leading-tight">
+        <span class="block text-[15px] font-bold tracking-tight whitespace-nowrap">Bora<span class="font-light text-slate-300">Contratar</span></span>
+        {% if empresa %}<span class="block text-[11px] text-slate-500 truncate">{{ empresa }}</span>{% endif %}
+      </span>
+    </a>
+    <button type="button" data-sidebar-close class="md:hidden text-slate-400 hover:text-white transition-colors p-2 -mr-2" aria-label="Fechar menu">
+      <i class="fa-solid fa-xmark text-lg"></i>
+    </button>
+    <button type="button" id="sidebar-collapse" class="hidden md:flex text-slate-500 hover:text-white transition-colors p-2 -mr-2 rounded-lg hover:bg-white/5"
+            aria-label="Recolher menu" aria-pressed="false">
+      <i class="fa-solid fa-angles-left text-sm sidebar-collapse-icon"></i>
+    </button>
+  </div>
+
+  <!-- Navegação -->
+  <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1 sb-scroll" aria-label="Seções">
+    {% for secao in menu_admin.secoes %}
+      {% if secao.titulo %}
+      <p class="sidebar-section-title pt-5 pb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">{{ secao.titulo }}</p>
+      {% elif not loop.first %}
+      <div class="pt-3"></div>
+      {% endif %}
+
+      {% for item in secao.itens %}
+        {% if item.filhos %}
+          <button type="button" class="group-toggle sb-item {{ 'has-active' if item.ativo }}" data-group="{{ item.id }}" data-tooltip="{{ item.rotulo }}"
+                  aria-expanded="{{ 'true' if item.aberto else 'false' }}" aria-controls="sub-{{ item.id }}">
+            <i class="{{ item.icone }} sb-icon"></i>
+            <span class="sidebar-label flex-1 text-left">{{ item.rotulo }}</span>
+            <i class="fa-solid fa-chevron-right group-arrow sidebar-label text-[10px] text-slate-500"></i>
+          </button>
+          <div id="sub-{{ item.id }}" class="sb-sub">
+            <div class="sb-sub-inner">
+              <div class="sb-sub-list">
+                {% for f in item.filhos %}
+                <a href="{{ url_for(f.endpoint) }}" class="sb-item {{ 'is-active' if f.ativo }}" data-tooltip="{{ f.rotulo }}"
+                   {% if f.ativo %}aria-current="page"{% endif %}>
+                  <i class="{{ f.icone }} sb-icon"></i>
+                  <span class="sidebar-label">{{ f.rotulo }}</span>
+                </a>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <a href="{{ url_for(item.endpoint) }}" class="sb-item {{ 'is-active' if item.ativo }}" data-tooltip="{{ item.rotulo }}"
+             {% if item.ativo %}aria-current="page"{% endif %}>
+            <i class="{{ item.icone }} sb-icon"></i>
+            <span class="sidebar-label">{{ item.rotulo }}</span>
+            {{ badge(item) }}
+          </a>
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+    <div class="pb-4"></div>
+  </nav>
+
+  <!-- Usuário -->
+  <div class="sidebar-footer flex-shrink-0 px-3 py-3 border-t border-white/5">
+    <div class="flex items-center gap-3 rounded-xl p-2 bg-white/[0.03]">
+      <span class="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0" aria-hidden="true">{{ iniciais }}</span>
+      <div class="sidebar-user-info flex-1 min-w-0">
+        <p class="text-sm font-medium text-white truncate leading-tight">{{ nome }}</p>
+        <span class="inline-block px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded mt-0.5
+          {% if papel == 'superadmin' %}bg-green-600/25 text-green-400
+          {% elif papel == 'admin' %}bg-purple-600/25 text-purple-400
+          {% elif papel == 'rh' %}bg-blue-600/25 text-blue-400
+          {% elif papel == 'aprovador' %}bg-indigo-600/25 text-indigo-400
+          {% else %}bg-amber-600/25 text-amber-400{% endif %}">{{ papeis_rotulo.get(papel, papel) }}</span>
+      </div>
+      <a href="{{ url_for('auth.logout') }}" class="sidebar-logout sb-item !p-2 !w-9 !h-9 justify-center text-slate-500 hover:!text-red-400" data-tooltip="Sair" aria-label="Sair">
+        <i class="fa-solid fa-right-from-bracket"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+<div id="sidebar-tooltip" role="tooltip" class="hidden"></div>

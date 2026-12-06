@@ -1,0 +1,47 @@
+/* Texto rico: exibição (.rich-content) e aparência do editor (Quill) */
+
+/* ---------- Exibição ---------- */
+.rich-content { overflow-wrap: anywhere; }
+.rich-content > :first-child { margin-top: 0; }
+.rich-content > :last-child { margin-bottom: 0; }
+.rich-content p { margin: 0 0 0.6em; }
+.rich-content ul, .rich-content ol { margin: 0 0 0.75em; padding-left: 1.4em; }
+.rich-content ul { list-style: disc; }
+.rich-content ol { list-style: decimal; }
+.rich-content li { margin: 0.15em 0; }
+.rich-content h2 { font-size: 1.15em; font-weight: 700; margin: 0.9em 0 0.4em; }
+.rich-content h3 { font-size: 1.05em; font-weight: 700; margin: 0.8em 0 0.35em; }
+.rich-content blockquote { margin: 0.6em 0; padding-left: 0.9em; border-left: 3px solid rgba(148, 163, 184, 0.5); color: inherit; opacity: 0.85; }
+.rich-content a { color: #ea580c; text-decoration: underline; }
+.rich-content strong, .rich-content b { font-weight: 700; }
+
+/* ---------- Editor ---------- */
+.rich-editor { border-radius: 0.5rem; overflow: hidden; border: 1px solid #cbd5e1; background: #fff; transition: box-shadow 0.15s, border-color 0.15s; }
+.rich-editor:focus-within { border-color: #f97316; box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35); }
+.rich-editor.has-error { border-color: #ef4444; }
+.rich-editor .ql-toolbar.ql-snow { border: 0; border-bottom: 1px solid #e2e8f0; background: #f8fafc; padding: 6px 8px; }
+.rich-editor .ql-container.ql-snow { border: 0; font-family: inherit; font-size: 0.95rem; }
+.rich-editor .ql-editor { min-height: 9rem; max-height: 28rem; overflow-y: auto; color: #0f172a; line-height: 1.55; }
+.rich-editor .ql-editor.ql-blank::before { color: #94a3b8; font-style: normal; }
+.rich-editor .ql-editor p { margin: 0 0 0.5em; }
+.rich-editor .ql-snow .ql-stroke { stroke: #475569; }
+.rich-editor .ql-snow .ql-fill { fill: #475569; }
+.rich-editor .ql-snow .ql-picker { color: #475569; }
+.rich-editor .ql-snow.ql-toolbar button:hover .ql-stroke,
+.rich-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke { stroke: #ea580c; }
+.rich-editor .ql-snow.ql-toolbar button:hover .ql-fill,
+.rich-editor .ql-snow.ql-toolbar button.ql-active .ql-fill { fill: #ea580c; }
+.rich-error { color: #dc2626; font-size: 0.8rem; margin-top: 0.35rem; }
+
+@media (prefers-color-scheme: dark) {
+  .rich-editor { background: #0f172a; border-color: #475569; }
+  .rich-editor .ql-toolbar.ql-snow { background: #1e293b; border-bottom-color: #334155; }
+  .rich-editor .ql-editor { color: #f1f5f9; }
+  .rich-editor .ql-snow .ql-stroke { stroke: #cbd5e1; }
+  .rich-editor .ql-snow .ql-fill { fill: #cbd5e1; }
+  .rich-editor .ql-snow .ql-picker { color: #cbd5e1; }
+  .rich-editor .ql-snow .ql-picker-options { background: #1e293b; border-color: #475569; }
+  .rich-editor .ql-snow .ql-tooltip { background: #1e293b; color: #f1f5f9; border-color: #475569; box-shadow: none; }
+  .rich-editor .ql-snow .ql-tooltip input[type=text] { background: #0f172a; color: #f1f5f9; border-color: #475569; }
+  .rich-error { color: #f87171; }
+}

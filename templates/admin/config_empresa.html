@@ -1,0 +1,282 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Configurações da Empresa{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Configurações da Empresa</h1>
+            <p class="text-slate-500 dark:text-slate-400">Personalize o perfil público que os candidatos verão.</p>
+        </div>
+        <a href="{{ url_for('public.pagina_carreira', slug=empresa.slug) }}" target="_blank" 
+           class="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors border border-slate-200 dark:border-slate-700 shadow-sm">
+            <i class="fa-solid fa-arrow-up-right-from-square text-brand-600"></i>
+            Ver Página Pública
+        </a>
+    </div>
+
+    <form action="{{ url_for('admin.configurar_empresa') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <!-- Identidade Visual -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50">
+                <h2 class="text-lg font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                    <i class="fa-solid fa-palette text-brand-600"></i>
+                    Identidade Visual
+                </h2>
+            </div>
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Logos e Banners -->
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Logo da Empresa</label>
+                        <div class="flex items-center gap-4">
+                            <div id="logo-preview-container" class="w-20 h-20 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center p-2 overflow-hidden shrink-0 shadow-inner">
+                                {% if empresa.logo_url %}
+                                <img src="{{ empresa.logo_url }}" alt="Logo" class="max-w-full max-h-full object-contain">
+                                {% else %}
+                                <i class="fa-solid fa-image text-slate-300 text-2xl"></i>
+                                {% endif %}
+                            </div>
+                            <div class="flex-grow">
+                                <input type="file" name="logo" id="logo-input" accept="image/*" data-max-size="5242880" class="file-input block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 dark:file:bg-slate-700 dark:file:text-slate-300 cursor-pointer">
+                                <p class="text-xs text-slate-400 mt-2">Formatos: PNG, JPG, WEBP ou SVG. Máximo 5MB.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Banner da Página de Carreira</label>
+                        <div class="space-y-3">
+                            <div id="banner-preview-container" class="h-32 w-full bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shadow-inner">
+                                {% if empresa.banner_url %}
+                                <img src="{{ empresa.banner_url }}" alt="Banner" class="w-full h-full object-cover">
+                                {% else %}
+                                <div class="text-center placeholder-content">
+                                    <i class="fa-solid fa-panorama text-slate-300 text-3xl mb-2"></i>
+                                    <p class="text-xs text-slate-400">Sem banner configurado</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <input type="file" name="banner" id="banner-input" accept="image/*" data-max-size="5242880" class="file-input block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 dark:file:bg-slate-700 dark:file:text-slate-300 cursor-pointer">
+                            <p class="text-xs text-slate-400">Recomendado: 1200x400px para melhor visualização. Máximo 5MB.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cores -->
+                <div class="space-y-6">
+                    <div>
+                        <label for="cor_primaria" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Cor Primária</label>
+                        <div class="flex items-center gap-3">
+                            <input type="color" id="cor_primaria" name="cor_primaria" value="{{ empresa.cor_primaria or '#2563eb' }}"
+                                   class="w-14 h-14 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 cursor-pointer p-1">
+                            <div class="flex-grow">
+                                <input type="text" value="{{ empresa.cor_primaria or '#2563eb' }}" readonly class="w-full bg-slate-50 dark:bg-slate-900 border-none text-sm font-mono text-slate-600 dark:text-slate-400 rounded-lg py-2 px-3">
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2">Usada para botões principais, títulos e elementos de destaque.</p>
+                    </div>
+
+                    <div>
+                        <label for="cor_secundaria" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Cor Secundária (Hover)</label>
+                        <div class="flex items-center gap-3">
+                            <input type="color" id="cor_secundaria" name="cor_secundaria" value="{{ empresa.cor_secundaria or '#1e40af' }}"
+                                   class="w-14 h-14 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 cursor-pointer p-1">
+                            <div class="flex-grow">
+                                <input type="text" value="{{ empresa.cor_secundaria or '#1e40af' }}" readonly class="w-full bg-slate-50 dark:bg-slate-900 border-none text-sm font-mono text-slate-600 dark:text-slate-400 rounded-lg py-2 px-3">
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2">Usada para estados de interação (hover) e tons complementares.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Informações Institucionais -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50">
+                <h2 class="text-lg font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                    <i class="fa-solid fa-circle-info text-brand-600"></i>
+                    Informações Institucionais
+                </h2>
+            </div>
+            <div class="p-6 space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="md:col-span-2">
+                        <label for="nome" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Nome da Empresa (Como aparecerá na página)</label>
+                        <input type="text" id="nome" name="nome" value="{{ empresa.nome }}" required
+                               class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all outline-none text-slate-900 dark:text-white">
+                    </div>
+
+                    <div>
+                        <label for="setor" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Setor de Atuação</label>
+                        <select id="setor" name="setor" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                            <option value="">Selecione um setor...</option>
+                            {% for setor in setores %}
+                            <option value="{{ setor }}" {% if empresa.setor == setor %}selected{% endif %}>{{ setor }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="porte" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Porte da Empresa</label>
+                        <select id="porte" name="porte" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                            <option value="">Selecione o porte...</option>
+                            {% for porte in portes %}
+                            <option value="{{ porte }}" {% if empresa.porte == porte %}selected{% endif %}>{{ porte }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="cidade" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Cidade (Sede)</label>
+                        <input type="text" id="cidade" name="cidade" value="{{ empresa.cidade or '' }}" placeholder="Ex: São Paulo"
+                               class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                    </div>
+
+                    <div>
+                        <label for="estado" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Estado (UF)</label>
+                        <input type="text" id="estado" name="estado" value="{{ empresa.estado or '' }}" maxlength="2" placeholder="Ex: SP"
+                               class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="descricao_curta" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Descrição Curta (Slogan / Proposta de Valor)</label>
+                    <input type="text" id="descricao_curta" name="descricao_curta" value="{{ empresa.descricao_curta or '' }}"
+                           placeholder="Ex: Transformando o futuro da tecnologia com pessoas incríveis."
+                           class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                </div>
+
+                <div>
+                    <label for="descricao_completa" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Sobre a Empresa (Texto detalhado)</label>
+                    <textarea id="descricao_completa" name="descricao_completa" rows="6"
+                              placeholder="Conte sobre a história da empresa, cultura, valores e por que as pessoas deveriam trabalhar com vocês..."
+                              class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">{{ empresa.descricao_completa or '' }}</textarea>
+                    <p class="text-xs text-slate-400 mt-2">Este texto aparecerá na seção "Sobre nós" da página de carreira.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="website" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Website Oficial</label>
+                        <div class="relative group">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 group-focus-within:text-brand-500 transition-colors">
+                                <i class="fa-solid fa-globe"></i>
+                            </div>
+                            <input type="url" id="website" name="website" value="{{ empresa.website or '' }}" placeholder="https://www.suaempresa.com.br"
+                                   class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="linkedin" class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Página no LinkedIn</label>
+                        <div class="relative group">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 group-focus-within:text-brand-500 transition-colors">
+                                <i class="fa-brands fa-linkedin"></i>
+                            </div>
+                            <input type="url" id="linkedin" name="linkedin" value="{{ empresa.linkedin or '' }}" placeholder="https://linkedin.com/company/suaempresa"
+                                   class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visibilidade -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+            <div class="flex items-center justify-between gap-4">
+                <label class="flex items-center gap-4 cursor-pointer group flex-grow">
+                    <div class="relative shrink-0">
+                        <input type="checkbox" id="toggle-ativo" name="ativo" class="sr-only peer" {% if empresa.ativo %}checked{% endif %}>
+                        <div class="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div>
+                    </div>
+                    <div class="flex flex-col">
+                        <span class="text-sm font-bold text-slate-900 dark:text-white">Página de Carreira Ativa</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">Torna o seu perfil visível para candidatos externos.</span>
+                    </div>
+                </label>
+                
+                <div id="status-badge" class="shrink-0">
+                    {% if empresa.ativo %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 border border-green-200 dark:border-green-800">
+                        Pública
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
+                        Privada
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Botão de Ação -->
+        <div class="flex justify-end pt-4 pb-12">
+            <button type="submit" class="inline-flex items-center gap-2 px-8 py-3 bg-brand-600 text-white rounded-xl font-bold hover:bg-brand-700 transition-all shadow-lg shadow-brand-500/30 hover:scale-[1.02] active:scale-95">
+                <i class="fa-solid fa-save"></i>
+                Salvar Configurações
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 1. Toggle de Ativo/Inativo
+    const toggle = document.getElementById('toggle-ativo');
+    const badgeContainer = document.getElementById('status-badge');
+
+    toggle.addEventListener('change', function() {
+        if (this.checked) {
+            badgeContainer.innerHTML = `
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 border border-green-200 dark:border-green-800">
+                    Pública
+                </span>
+            `;
+        } else {
+            badgeContainer.innerHTML = `
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
+                    Privada
+                </span>
+            `;
+        }
+    });
+
+    // 2. Validação de Tamanho de Arquivo (Prevenir 400/413) e Preview de Imagem
+    const fileInputs = [
+        { input: document.getElementById('logo-input'), container: document.getElementById('logo-preview-container'), type: 'logo' },
+        { input: document.getElementById('banner-input'), container: document.getElementById('banner-preview-container'), type: 'banner' }
+    ];
+
+    fileInputs.forEach(item => {
+        if (!item.input) return;
+        
+        item.input.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const file = this.files[0];
+                const fileSize = file.size;
+                const maxSize = parseInt(this.getAttribute('data-max-size'));
+                
+                if (fileSize > maxSize) {
+                    alert('Este arquivo é muito grande! O limite é de 5MB. Por favor, escolha uma imagem menor para evitar erros no salvamento.');
+                    this.value = ''; // Limpa o input
+                    return;
+                }
+
+                // Preview da Imagem
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imgClass = item.type === 'logo' ? 'max-w-full max-h-full object-contain' : 'w-full h-full object-cover';
+                    item.container.innerHTML = `<img src="${e.target.result}" class="${imgClass}" alt="Preview">`;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

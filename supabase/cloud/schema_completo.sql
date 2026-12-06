@@ -1,0 +1,543 @@
+-- ===== 002_multi_tenant.sql =====
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ==============================
+-- TENANTS (empresas/organizações)
+-- ==============================
+CREATE TABLE IF NOT EXISTS tenants (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    nome text NOT NULL,
+    slug text UNIQUE NOT NULL,
+    created_at timestamptz DEFAULT now()
+);
+
+-- ==============================
+-- VAGAS (por tenant)
+-- ==============================
+CREATE TABLE IF NOT EXISTS vagas (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    titulo text NOT NULL,
+    descricao text,
+    local_trabalho text,
+    tipo_contrato text,
+    requisitos text,
+    habilidades text,
+    salario numeric,
+    divulgar_salario boolean DEFAULT false,
+    beneficios text,
+    user_created text,
+    ativo boolean DEFAULT true,
+    created_at timestamptz DEFAULT now(),
+    updated_at timestamptz DEFAULT now()
+);
+
+-- ==============================
+-- CANDIDATOS (perfil do candidato, por tenant)
+-- ==============================
+CREATE TABLE IF NOT EXISTS candidatos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    nome text NOT NULL,
+    cpf text,
+    telefone text,
+    email text,
+    created_at timestamptz DEFAULT now(),
+    UNIQUE(tenant_id, cpf)
+);
+
+-- ==============================
+-- CANDIDATURAS (relaciona candidato a uma vaga)
+-- ==============================
+CREATE TABLE IF NOT EXISTS candidaturas (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    vaga_id uuid NOT NULL REFERENCES vagas(id) ON DELETE CASCADE,
+    candidato_id uuid REFERENCES candidatos(id) ON DELETE SET NULL,
+    status text DEFAULT 'Em análise',
+    nota numeric,
+    resumo text,
+    analise_detalhada text,
+    pontos_fortes text,
+    gaps_atencao text,
+    recomendacao text,
+    tags text,
+    link_curriculo text,
+    etapa_entrevista text,
+    created_at timestamptz DEFAULT now(),
+    updated_at timestamptz DEFAULT now()
+);
+
+-- ==============================
+-- ÍNDICES
+-- ==============================
+CREATE INDEX IF NOT EXISTS idx_vagas_tenant ON vagas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_candidatos_tenant ON candidatos(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_candidaturas_tenant ON candidaturas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_candidaturas_vaga ON candidaturas(vaga_id);
+CREATE INDEX IF NOT EXISTS idx_candidaturas_candidato ON candidaturas(candidato_id);
+
+-- ===== 003_usuarios.sql =====
+-- ==============================
+-- USUARIOS (perfis vinculados ao Supabase Auth)
+-- ==============================
+CREATE TABLE IF NOT EXISTS usuarios (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    auth_user_id uuid UNIQUE,
+    nome text NOT NULL,
+    email text NOT NULL,
+    papel text NOT NULL CHECK (papel IN ('superadmin', 'admin', 'rh', 'gestor')),
+    ativo boolean DEFAULT true,
+    created_at timestamptz DEFAULT now()
+);
+
+-- ==============================
+-- ALTERACOES NA TABELA VAGAS
+-- ==============================
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS criado_por uuid REFERENCES usuarios(id);
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS gestor_owner_id uuid REFERENCES usuarios(id);
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS status_vaga text DEFAULT 'rascunho'
+    CHECK (status_vaga IN ('rascunho', 'solicitada', 'publicada', 'encerrada'));
+
+-- ==============================
+-- INDICES
+-- ==============================
+CREATE INDEX IF NOT EXISTS idx_usuarios_tenant ON usuarios(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_usuarios_auth ON usuarios(auth_user_id);
+CREATE INDEX IF NOT EXISTS idx_vagas_status ON vagas(status_vaga);
+CREATE INDEX IF NOT EXISTS idx_vagas_gestor ON vagas(gestor_owner_id);
+
+-- ===== 004_solicitacao_flow.sql =====
+-- ==============================
+-- NOVOS CAMPOS NA TABELA VAGAS
+-- ==============================
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS tipo_solicitacao text
+    CHECK (tipo_solicitacao IN ('aumento_quadro', 'substituicao', 'temporario', 'estagio'));
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS justificativa text;
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS centro_custo text;
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS previsao_inicio date;
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS parecer_rh text
+    CHECK (parecer_rh IN ('validada', 'ajustes', 'reprovada_rh'));
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS observacoes_rh text;
+
+-- ==============================
+-- TABELA DE APROVACOES (multi-aprovador)
+-- ==============================
+CREATE TABLE IF NOT EXISTS aprovacoes_solicitacao (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    vaga_id uuid NOT NULL REFERENCES vagas(id) ON DELETE CASCADE,
+    usuario_id uuid NOT NULL REFERENCES usuarios(id),
+    ordem_aprovacao int DEFAULT 1,
+    parecer text DEFAULT 'pendente'
+        CHECK (parecer IN ('pendente', 'aprovado', 'aprovado_ressalvas', 'reprovado')),
+    observacoes text,
+    criado_em timestamptz DEFAULT now(),
+    respondido_em timestamptz,
+    UNIQUE(vaga_id, usuario_id)
+);
+
+-- ==============================
+-- ATUALIZA PAPEL DO USUARIO
+-- ==============================
+ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_papel_check;
+ALTER TABLE usuarios ADD CONSTRAINT usuarios_papel_check
+    CHECK (papel IN ('superadmin', 'admin', 'rh', 'gestor', 'aprovador'));
+
+-- ==============================
+-- ATUALIZA STATUS DA VAGA
+-- ==============================
+ALTER TABLE vagas DROP CONSTRAINT IF EXISTS vagas_status_vaga_check;
+ALTER TABLE vagas ADD CONSTRAINT vagas_status_vaga_check
+    CHECK (status_vaga IN (
+        'rascunho', 'solicitada', 'em_triagem', 'aguardando_aprovacao',
+        'aprovada', 'aprovada_ressalvas', 'em_recrutamento', 'publicada', 'encerrada'
+    ));
+
+-- ==============================
+-- INDICES
+-- ==============================
+CREATE INDEX IF NOT EXISTS idx_aprovacoes_vaga ON aprovacoes_solicitacao(vaga_id);
+CREATE INDEX IF NOT EXISTS idx_aprovacoes_usuario ON aprovacoes_solicitacao(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_vagas_tipo_solicitacao ON vagas(tipo_solicitacao);
+
+-- ===== 005_fichas_tecnicas.sql =====
+-- ==============================
+-- FICHAS TECNICAS (templates de cargo)
+-- ==============================
+CREATE TABLE IF NOT EXISTS fichas_tecnicas (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    titulo text NOT NULL,
+    descricao text,
+    local_trabalho text,
+    tipo_contrato text,
+    requisitos text,
+    habilidades text,
+    salario numeric,
+    beneficios text,
+    ativo boolean DEFAULT true,
+    created_at timestamptz DEFAULT now(),
+    updated_at timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_fichas_tenant ON fichas_tecnicas(tenant_id);
+
+-- ==============================
+-- REFERENCIA NA TABELA VAGAS
+-- ==============================
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS ficha_tecnica_id uuid REFERENCES fichas_tecnicas(id);
+
+-- ===== 006_entrevistas_fluxo.sql =====
+-- ==============================
+-- ETAPAS DE ENTREVISTA POR VAGA
+-- ==============================
+CREATE TABLE IF NOT EXISTS etapas_entrevista (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    vaga_id uuid NOT NULL REFERENCES vagas(id) ON DELETE CASCADE,
+    titulo text NOT NULL,
+    descricao text,
+    ordem int NOT NULL,
+    responsavel_papel text,
+    created_at timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_etapas_vaga ON etapas_entrevista(vaga_id);
+CREATE INDEX IF NOT EXISTS idx_etapas_ordem ON etapas_entrevista(vaga_id, ordem);
+
+-- ==============================
+-- PROGRESSO DO CANDIDATO NAS ETAPAS
+-- ==============================
+CREATE TABLE IF NOT EXISTS entrevistas_candidato (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    candidatura_id uuid NOT NULL REFERENCES candidaturas(id) ON DELETE CASCADE,
+    etapa_id uuid NOT NULL REFERENCES etapas_entrevista(id) ON DELETE CASCADE,
+    status text DEFAULT 'pendente'
+        CHECK (status IN ('pendente', 'agendado', 'realizado', 'aprovado', 'reprovado')),
+    feedback text,
+    agendado_para timestamptz,
+    realizado_em timestamptz,
+    entrevistador_id uuid REFERENCES usuarios(id),
+    created_at timestamptz DEFAULT now(),
+    UNIQUE(candidatura_id, etapa_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_entrevistas_candidatura ON entrevistas_candidato(candidatura_id);
+
+-- ==============================
+-- PIPELINE NA FICHA TECNICA
+-- ==============================
+ALTER TABLE fichas_tecnicas ADD COLUMN IF NOT EXISTS pipeline_personalizado BOOLEAN DEFAULT false;
+
+-- ==============================
+-- CAMPOS NA VAGA
+-- ==============================
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS pipeline_tipo text DEFAULT 'manual'
+    CHECK (pipeline_tipo IN ('manual', 'pre_definido'));
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS candidatura_contratada_id uuid REFERENCES candidaturas(id);
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS data_conclusao timestamptz;
+
+-- ==============================
+-- NOVOS STATUS DA VAGA
+-- ==============================
+ALTER TABLE vagas DROP CONSTRAINT IF EXISTS vagas_status_vaga_check;
+ALTER TABLE vagas ADD CONSTRAINT vagas_status_vaga_check
+    CHECK (status_vaga IN (
+        'rascunho', 'solicitada', 'em_triagem', 'ajustes_pendentes', 'aguardando_aprovacao',
+        'aprovada', 'aprovada_ressalvas', 'em_recrutamento',
+        'publicada', 'em_entrevistas', 'concluida', 'encerrada'
+    ));
+
+-- ===== 007_beneficios.sql =====
+CREATE TABLE beneficios (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    nome TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX idx_beneficios_tenant ON beneficios(tenant_id);
+
+CREATE TABLE ficha_beneficios (
+    ficha_id UUID NOT NULL REFERENCES fichas_tecnicas(id) ON DELETE CASCADE,
+    beneficio_id UUID NOT NULL REFERENCES beneficios(id) ON DELETE CASCADE,
+    PRIMARY KEY (ficha_id, beneficio_id)
+);
+
+INSERT INTO beneficios (tenant_id, nome)
+SELECT t.id, v.nome
+FROM tenants t
+CROSS JOIN (
+    VALUES
+        ('Vale Refeição'),
+        ('Vale Transporte'),
+        ('Plano de Saúde'),
+        ('Plano Odontológico'),
+        ('Auxílio Home Office'),
+        ('Gympass')
+) AS v(nome);
+
+-- ===== 008_remove_centro_custo.sql =====
+ALTER TABLE vagas DROP COLUMN IF EXISTS centro_custo;
+
+-- ===== 009_notificacoes.sql =====
+CREATE TABLE notificacoes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    usuario_id UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    vaga_id UUID REFERENCES vagas(id) ON DELETE SET NULL,
+    tipo VARCHAR(50) NOT NULL,
+    titulo TEXT NOT NULL,
+    mensagem TEXT,
+    lida BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_notificacoes_usuario ON notificacoes(usuario_id, lida, created_at DESC);
+
+-- ===== 010_add_tenant_id_entrevistas.sql =====
+-- ==============================
+-- ADD TENANT_ID TO ENTREVISTAS_CANDIDATO
+-- ==============================
+
+-- 1. Add column nullable first
+ALTER TABLE entrevistas_candidato ADD COLUMN tenant_id uuid REFERENCES tenants(id) ON DELETE CASCADE;
+
+-- 2. Backfill via etapas_entrevista -> vagas -> tenant_id
+UPDATE entrevistas_candidato ec
+SET tenant_id = v.tenant_id
+FROM etapas_entrevista ee
+JOIN vagas v ON v.id = ee.vaga_id
+WHERE ec.etapa_id = ee.id;
+
+-- 3. Make NOT NULL after backfill
+ALTER TABLE entrevistas_candidato ALTER COLUMN tenant_id SET NOT NULL;
+
+-- 4. Index
+CREATE INDEX IF NOT EXISTS idx_entrevistas_candidato_tenant ON entrevistas_candidato(tenant_id);
+
+-- 5. Add to unique constraint if needed (candidatura_id, etapa_id) should be unique per tenant
+--    Not adding cross-tenant uniqueness since UUIDs are globally unique
+
+-- ===== 011_add_observacoes_rh_candidaturas.sql =====
+ALTER TABLE candidaturas ADD COLUMN IF NOT EXISTS observacoes_rh TEXT DEFAULT '';
+
+-- ===== 012_criar_empresas.sql =====
+-- ==============================
+-- EMPRESAS (Perfil público da empresa/tenant)
+-- ==============================
+CREATE TABLE IF NOT EXISTS empresas (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    nome VARCHAR(255) NOT NULL,
+    slug VARCHAR(255) NOT NULL UNIQUE,
+    logo_url TEXT,
+    banner_url TEXT,
+    descricao_curta TEXT,
+    descricao_completa TEXT,
+    website VARCHAR(255),
+    linkedin VARCHAR(255),
+    setor VARCHAR(100), -- Ex: Tecnologia, Varejo, Saúde
+    porte VARCHAR(50),  -- Ex: Micro, Pequena, Média, Grande
+    cidade VARCHAR(100),
+    estado VARCHAR(50),
+    cor_primaria VARCHAR(7) DEFAULT '#2563eb',
+    cor_secundaria VARCHAR(7) DEFAULT '#1e40af',
+    ativo BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Trigger para updated_at
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_empresas_updated_at') THEN
+        CREATE TRIGGER update_empresas_updated_at
+            BEFORE UPDATE ON empresas
+            FOR EACH ROW
+            EXECUTE PROCEDURE update_updated_at_column();
+    END IF;
+END $$;
+
+-- Trigger para criar registro em 'empresas' automaticamente quando um novo 'tenant' for inserido
+CREATE OR REPLACE FUNCTION public.handle_new_tenant()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO public.empresas (tenant_id, nome, slug)
+    VALUES (NEW.id, NEW.nome, NEW.slug)
+    ON CONFLICT (slug) DO NOTHING;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'on_tenant_created') THEN
+        CREATE TRIGGER on_tenant_created
+            AFTER INSERT ON public.tenants
+            FOR EACH ROW EXECUTE PROCEDURE public.handle_new_tenant();
+    END IF;
+END $$;
+
+-- População inicial para tenants existentes
+INSERT INTO public.empresas (tenant_id, nome, slug)
+SELECT id, nome, slug FROM public.tenants
+ON CONFLICT (slug) DO NOTHING;
+
+-- ===== 013_storage_empresas.sql =====
+-- ==============================
+-- STORAGE BUCKET: empresas
+-- ==============================
+
+-- Criar o bucket se não existir
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('empresas', 'empresas', true)
+ON CONFLICT (id) DO NOTHING;
+
+-- Políticas de Acesso
+-- 1. Acesso Público para Visualização
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies 
+        WHERE tablename = 'objects' AND policyname = 'Public Access Empresas'
+    ) THEN
+        CREATE POLICY "Public Access Empresas"
+        ON storage.objects FOR SELECT
+        USING ( bucket_id = 'empresas' );
+    END IF;
+END $$;
+
+-- 2. Upload para usuários autenticados
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies 
+        WHERE tablename = 'objects' AND policyname = 'Authenticated Upload Empresas'
+    ) THEN
+        CREATE POLICY "Authenticated Upload Empresas"
+        ON storage.objects FOR INSERT
+        WITH CHECK ( bucket_id = 'empresas' AND auth.role() = 'authenticated' );
+    END IF;
+END $$;
+
+-- 3. Update/Delete para usuários autenticados
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies 
+        WHERE tablename = 'objects' AND policyname = 'Authenticated Update Empresas'
+    ) THEN
+        CREATE POLICY "Authenticated Update Empresas"
+        ON storage.objects FOR UPDATE
+        USING ( bucket_id = 'empresas' AND auth.role() = 'authenticated' );
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies 
+        WHERE tablename = 'objects' AND policyname = 'Authenticated Delete Empresas'
+    ) THEN
+        CREATE POLICY "Authenticated Delete Empresas"
+        ON storage.objects FOR DELETE
+        USING ( bucket_id = 'empresas' AND auth.role() = 'authenticated' );
+    END IF;
+END $$;
+
+
+-- ===== 016_admissao_digital.sql =====
+-- ==============================
+-- ADMISSÃO DIGITAL
+-- Modelo de formulário (por empresa) -> ficha técnica -> vaga -> admissão (cópia do modelo).
+-- Sem policies: só a service_role (backend) acessa; o app filtra por tenant_id.
+-- ==============================
+
+CREATE TABLE IF NOT EXISTS admissao_modelos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    nome text NOT NULL,
+    campos jsonb NOT NULL DEFAULT '[]'::jsonb,
+    ativo boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_admissao_modelos_tenant ON admissao_modelos(tenant_id);
+
+-- Nulos no banco (fichas e vagas antigas); o app exige na criação e na edição.
+ALTER TABLE fichas_tecnicas ADD COLUMN IF NOT EXISTS admissao_modelo_id uuid REFERENCES admissao_modelos(id);
+ALTER TABLE vagas ADD COLUMN IF NOT EXISTS admissao_modelo_id uuid REFERENCES admissao_modelos(id);
+
+CREATE TABLE IF NOT EXISTS admissoes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    candidatura_id uuid NOT NULL REFERENCES candidaturas(id) ON DELETE CASCADE,
+    token_hash text NOT NULL,
+    expira_em timestamptz NOT NULL,
+    status text NOT NULL DEFAULT 'enviada'
+        CHECK (status IN ('enviada', 'em_preenchimento', 'enviada_ao_rh', 'revisao_solicitada',
+                          'concluida', 'cancelada', 'expirada')),
+    campos jsonb NOT NULL DEFAULT '[]'::jsonb,      -- cópia do modelo no momento do envio
+    respostas jsonb NOT NULL DEFAULT '{}'::jsonb,   -- {campo_id: valor}
+    aviso_versao text,
+    ciente_em timestamptz,
+    tentativas int NOT NULL DEFAULT 0,
+    purgar_em timestamptz,
+    concluida_em timestamptz,
+    criado_por uuid REFERENCES usuarios(id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_admissoes_candidatura ON admissoes(candidatura_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_admissoes_token ON admissoes(token_hash);
+CREATE INDEX IF NOT EXISTS idx_admissoes_tenant ON admissoes(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_admissoes_purgar ON admissoes(purgar_em) WHERE purgar_em IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS admissao_documentos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    admissao_id uuid NOT NULL REFERENCES admissoes(id) ON DELETE CASCADE,
+    campo_id text NOT NULL,
+    storage_path text NOT NULL,
+    mime text NOT NULL,
+    tamanho int NOT NULL,
+    status text NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente', 'aprovado', 'rejeitado')),
+    motivo text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_admissao_docs_admissao ON admissao_documentos(admissao_id);
+
+CREATE TABLE IF NOT EXISTS admissao_acessos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    admissao_id uuid REFERENCES admissoes(id) ON DELETE SET NULL,  -- o log sobrevive à purga
+    usuario_id uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    acao text NOT NULL,
+    campo_id text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_admissao_acessos_admissao ON admissao_acessos(admissao_id);
+
+ALTER TABLE admissao_modelos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admissoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admissao_documentos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admissao_acessos ENABLE ROW LEVEL SECURITY;
+
+-- Bucket PRIVADO e sem policies: só o backend (service_role) lê e grava.
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('admissoes', 'admissoes', false)
+ON CONFLICT (id) DO NOTHING;
+
+-- ===== 017_admissao_observacao.sql =====
+-- Recado do RH ao candidato quando pede ajustes na admissão (aparece no formulário do link).
+ALTER TABLE admissoes ADD COLUMN IF NOT EXISTS observacao_rh text;

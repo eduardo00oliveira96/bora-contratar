@@ -1,0 +1,62 @@
+{% extends "public/_portal_base.html" %}
+{% block title %}Vagas na {{ empresa.nome }}{% endblock %}
+{% block portal_meta %}
+<meta name="description" content="{{ empresa.descricao_curta or ('Vagas abertas na ' ~ empresa.nome ~ '.') }}">
+<meta property="og:title" content="Vagas na {{ empresa.nome }}">
+<meta property="og:description" content="{{ empresa.descricao_curta or ('Vagas abertas na ' ~ empresa.nome ~ '.') }}">
+<meta property="og:image" content="{{ empresa.logo_url or url_for('static', filename='Logo-maleta.png', _external=True) }}">
+<meta property="og:type" content="website">
+{% endblock %}
+
+{% block bar_end %}
+{% if empresa.website %}<a href="{{ empresa.website }}" target="_blank" rel="noopener" class="pt-bar__link">Site da empresa <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>{% endif %}
+{% endblock %}
+
+{% block portal %}
+{% set vagas_abertas = vagas|selectattr('status_vaga', 'equalto', 'publicada')|list %}
+
+<section class="pt-wrap pt-org-head">
+  <div class="pt-banner{% if not empresa.banner_url %} pt-banner--cor{% endif %}">
+    {% if empresa.banner_url %}<img src="{{ empresa.banner_url }}" alt="" />{% endif %}
+  </div>
+  <div class="pt-org-head__row has-banner">
+    <div class="pt-org-head__logo">
+      {% if empresa.logo_url %}<img src="{{ empresa.logo_url }}" alt="Logo da {{ empresa.nome }}" />{% else %}<span>{{ empresa.nome[:1] }}</span>{% endif %}
+    </div>
+    <div class="pt-org-head__text">
+      <h1 class="pt-h1">{{ empresa.nome }}</h1>
+      {% if empresa.descricao_curta %}<p class="pt-lede">{{ empresa.descricao_curta }}</p>{% endif %}
+      <ul class="pt-meta">
+        {% if empresa.cidade %}<li><i class="fa-solid fa-location-dot" aria-hidden="true"></i>{{ empresa.cidade }}{% if empresa.estado %}, {{ empresa.estado }}{% endif %}</li>{% endif %}
+        {% if empresa.setor %}<li><i class="fa-solid fa-briefcase" aria-hidden="true"></i>{{ empresa.setor }}</li>{% endif %}
+        {% if empresa.porte %}<li><i class="fa-solid fa-building" aria-hidden="true"></i>Empresa {{ empresa.porte|lower }}</li>{% endif %}
+        {% if empresa.linkedin %}<li><a href="{{ empresa.linkedin }}" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin" aria-hidden="true"></i>LinkedIn</a></li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="pt-wrap pt-sec" id="vagas" aria-labelledby="vagasTitulo">
+  <div class="pt-sec__head">
+    <h2 class="pt-h2" id="vagasTitulo">Vagas abertas <span class="pt-count">{{ vagas_abertas|length }}</span></h2>
+  </div>
+
+  {% if vagas_abertas %}
+  {% set lista = vagas_abertas %}{% set mostrar_empresa = false %}{% set ref_carreira = true %}
+  {% include "public/_vagas_lista.html" %}
+  {% else %}
+  <div class="pt-empty">
+    <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+    <p><b>Nenhuma vaga aberta agora.</b></p>
+    <p>Quando a {{ empresa.nome }} abrir uma vaga, ela aparece aqui.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% if empresa.descricao_completa %}
+<section class="pt-wrap pt-sec" aria-labelledby="sobreTitulo">
+  <h2 class="pt-h2" id="sobreTitulo">Sobre a {{ empresa.nome }}</h2>
+  <p class="pt-prose pt-pre">{{ empresa.descricao_completa }}</p>
+</section>
+{% endif %}
+{% endblock %}

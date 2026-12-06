@@ -18,14 +18,9 @@ _lock_worker = threading.Lock()
 def _processar_fila():
     """Worker que consome a fila de emails em background."""
     while True:
-        destinatario, assunto, corpo_html = _fila_email.get()
+        app, destinatario, assunto, corpo_html = _fila_email.get()
         try:
-            app = current_app._get_current_object()
-            if not app:
-                continue
-
-            with app.app_context():
-                _enviar_email_sync(app, destinatario, assunto, corpo_html)
+            _enviar_email_sync(app, destinatario, assunto, corpo_html)
         except Exception as e:
             logger.error(f"Falha ao processar email da fila para {destinatario}: {e}")
         finally:
@@ -98,15 +93,19 @@ def _html_para_texto(html_str):
 def enviar_email(destinatario, assunto, corpo_html):
     """Enfileira envio de email (não bloqueia o chamador)."""
     _garantir_worker()
-    _fila_email.put((destinatario, assunto, corpo_html))
+    # O worker roda fora de qualquer requisição: leva junto o app, de onde lê a configuração de e-mail
+    _fila_email.put((current_app._get_current_object(), destinatario, assunto, corpo_html))
 
 
-def montar_corpo_email(titulo, mensagem, vaga_titulo, link):
+def montar_corpo_email(titulo, mensagem, vaga_titulo, link, botao="Ver solicitação"):
     """Monta template HTML do email com escape de XSS."""
     titulo = html_mod.escape(str(titulo))
     mensagem = html_mod.escape(str(mensagem))
     vaga_titulo = html_mod.escape(str(vaga_titulo))
-    link_escaped = html_mod.escape(str(link), quote=True)
+    link_escaped = html_mod.escape(str(link or ""), quote=True)
+    botao = html_mod.escape(str(botao))
+
+    botao_html = f'''<a href="{link_escaped}" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;margin-top:12px">{botao}</a>''' if link else ""
 
     return f"""<!DOCTYPE html>
 <html><body style="font-family:Arial,sans-serif;background:#f4f4f4;padding:20px">
@@ -118,7 +117,7 @@ def montar_corpo_email(titulo, mensagem, vaga_titulo, link):
 <h2 style="color:#333;font-size:18px;margin:0 0 8px">{titulo}</h2>
 <p style="color:#555;line-height:1.5">{mensagem}</p>
 <p style="color:#888;font-size:13px">Vaga: {vaga_titulo}</p>
-<a href="{link_escaped}" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;margin-top:12px">Ver solicitação</a>
+{botao_html}
 </div>
 <div style="background:#f4f4f4;padding:12px;text-align:center;font-size:11px;color:#999">Bora Contratar</div>
 </div></body></html>"""

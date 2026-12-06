@@ -1,50 +1,50 @@
-from database.conexao_supabase import get_supabase_client, get_tenant_id
+from database.conexao_supabase import get_tenant_id, supabase_select, supabase_insert, supabase_update
+
+# aprovacoes_solicitacao não tem coluna tenant_id: o isolamento vem da vaga, que as rotas já validam por tenant.
 
 def adicionar_aprovador(vaga_id, usuario_id, ordem=1):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return None
-    client = get_supabase_client()
+    # O id vem do formulário: só vale se for um aprovador ativo desta mesma empresa
+    valido = supabase_select("usuarios", columns="id",
+                             filters={"id": usuario_id, "tenant_id": tenant_id, "papel": "aprovador", "ativo": True}, limit=1)
+    if not valido.data:
+        return None
     payload = {
         "vaga_id": vaga_id,
         "usuario_id": usuario_id,
         "ordem_aprovacao": ordem,
     }
-    result = client.table("aprovacoes_solicitacao").insert(payload).execute()
+    result = supabase_insert("aprovacoes_solicitacao", payload)
     return result.data[0] if result.data else None
 
-def remover_aprovador(aprovacao_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("aprovacoes_solicitacao").delete().eq("id", aprovacao_id).execute()
-
 def get_aprovadores_da_solicitacao(vaga_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
+    if not get_tenant_id():
         return []
-    client = get_supabase_client()
-    result = client.table("aprovacoes_solicitacao").select("*, usuarios!aprovacoes_solicitacao_usuario_id_fkey(nome, email, papel)").eq("vaga_id", vaga_id).order("ordem_aprovacao", desc=False).execute()
-    return result.data if result.data else []
+    result = supabase_select(
+        "aprovacoes_solicitacao",
+        columns="*, usuarios!aprovacoes_solicitacao_usuario_id_fkey(nome, email, papel)",
+        filters={"vaga_id": vaga_id},
+        order_by="ordem_aprovacao",
+        ascending=True,
+    )
+    return result.data or []
 
 def registrar_parecer_aprovador(aprovacao_id, parecer, observacoes=""):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
+    if not get_tenant_id():
         return
-    client = get_supabase_client()
-    client.table("aprovacoes_solicitacao").update({
+    supabase_update("aprovacoes_solicitacao", {
         "parecer": parecer,
         "observacoes": observacoes,
         "respondido_em": "now()",
-    }).eq("id", aprovacao_id).execute()
+    }, filters={"id": aprovacao_id})
 
 def verificar_status_aprovacao(vaga_id):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return "pendente"
-    client = get_supabase_client()
-    result = client.table("aprovacoes_solicitacao").select("parecer").eq("vaga_id", vaga_id).execute()
+    result = supabase_select("aprovacoes_solicitacao", columns="parecer", filters={"vaga_id": vaga_id})
     aprovacoes = result.data if result.data else []
     if not aprovacoes:
         return "sem_aprovadores"
@@ -64,14 +64,21 @@ def verificar_status_aprovacao(vaga_id):
     return "aprovado"
 
 def get_aprovacao_pendente(vaga_id, usuario_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
+    if not get_tenant_id():
         return None
-    client = get_supabase_client()
-    result = client.table("aprovacoes_solicitacao").select("*").eq("vaga_id", vaga_id).eq("usuario_id", usuario_id).eq("parecer", "pendente").limit(1).execute()
+    result = supabase_select(
+        "aprovacoes_solicitacao",
+        filters={"vaga_id": vaga_id, "usuario_id": usuario_id, "parecer": "pendente"},
+        limit=1,
+    )
     return result.data[0] if result.data else None
 
 def listar_aprovadores_disponiveis(tenant_id):
-    client = get_supabase_client()
-    result = client.table("usuarios").select("id, nome, email").eq("tenant_id", tenant_id).eq("papel", "aprovador").eq("ativo", True).order("nome", desc=False).execute()
+    result = supabase_select(
+        "usuarios",
+        columns="id, nome, email",
+        filters={"tenant_id": tenant_id, "papel": "aprovador", "ativo": True},
+        order_by="nome",
+        ascending=True,
+    )
     return result.data if result.data else []

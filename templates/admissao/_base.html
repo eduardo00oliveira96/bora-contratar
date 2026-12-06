@@ -1,0 +1,15 @@
+{% extends "public/_portal_base.html" %}
+{% block title %}Admissão digital{% endblock %}
+{% block portal_meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admissao.css') }}" />
+{% endblock %}
+{% block portal %}
+<div class="adm-wrap">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}
+  <div class="pt-alert {{ 'pt-alert--err' if cat == 'error' else 'adm-ok' }}" role="alert"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>{{ msg }}</span></div>
+  {% endfor %}
+  {% block conteudo %}{% endblock %}
+</div>
+{% endblock %}

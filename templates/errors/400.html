@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Erro 400 - Requisição Inválida{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto py-16 text-center">
+    <div class="mb-8">
+        <div class="w-24 h-24 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mx-auto text-amber-600">
+            <i class="fa-solid fa-triangle-exclamation text-5xl"></i>
+        </div>
+    </div>
+    
+    <h1 class="text-4xl font-black text-slate-900 dark:text-white mb-4">Requisição Inválida (400)</h1>
+    <p class="text-xl text-slate-600 dark:text-slate-400 mb-8">
+        Houve um problema com a sua requisição. Isso pode acontecer se o arquivo for muito grande ou se a sessão expirou.
+    </p>
+
+    {% if reason %}
+    <div class="mb-8 p-4 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm font-mono text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+        Detalhe: {{ reason }}
+    </div>
+    {% endif %}
+    
+    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="{{ url_for('public.index') }}" class="btn-primary-custom px-8 py-3 rounded-xl font-bold transition-all shadow-lg">
+            Ir para Início
+        </a>
+        <button onclick="window.history.back()" class="px-8 py-3 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 transition-all">
+            Voltar
+        </button>
+    </div>
+</div>
+{% endblock %}

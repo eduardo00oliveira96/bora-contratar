@@ -1,35 +1,102 @@
 {% extends "base.html" %}
-{% block title %}Login | Bora Contratar{% endblock %}
-{% block content %}
-<div class="min-h-screen flex items-center justify-center py-12 px-4">
-    <div class="max-w-md w-full">
-        <div class="text-center mb-8">
-            <img src="{{ url_for('static', filename='Logo-maleta.png') }}" alt="Bora Contratar" class="h-16 mx-auto mb-4">
-            <h1 class="text-3xl font-extrabold text-slate-900 dark:text-white">Bora Contratar</h1>
-            <p class="text-slate-500 dark:text-slate-400 mt-2">Plataforma de Recrutamento Inteligente</p>
+{% block title %}Entrar | Bora Contratar{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}" />
+{% endblock %}
+
+{% block layout %}
+{% set amostra = [
+  ("entrevistar", "Entrevistar", [("MA","Marina A.",90), ("PH","Pedro H.",87), ("BS","Bruno S.",84)]),
+  ("banco", "Banco de talentos", [("AP","Ana P.",71), ("TR","Tiago R.",66), ("RT","Rafael T.",50)]),
+  ("nao", "Não prosseguir", [("ON","Otávio N.",42), ("CL","Camila L.",30), ("VB","Vitória B.",19)])
+] %}
+<div class="lp lg">
+  <section class="lg-side">
+    <a href="{{ url_for('public.index') }}" class="lp-brand" aria-label="Bora Contratar, voltar ao site">
+      <span class="lp-brand__mark"><img src="{{ url_for('static', filename='Logo-maleta.png') }}" alt="" width="20" height="20" /></span>
+      <span class="lp-brand__name">Bora<em>Contratar</em></span>
+    </a>
+
+    <div class="lg-form-wrap">
+      <p class="lp-status lg-in"><span class="lp-dot"></span> <span id="lgSaudacao">Bem-vindo de volta</span></p>
+      <h1 class="lg-title lg-in">Seus candidatos já estão em fila.</h1>
+      <p class="lg-sub lg-in">Entre para ver quem a IA colocou no topo.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+      <div class="lp-msg {{ 'lp-msg--err' if category == 'error' else 'lp-msg--warn' if category == 'warning' else 'lp-msg--ok' if category == 'success' else 'lp-msg--info' }} lg-in" role="{{ 'alert' if category in ('error', 'warning') else 'status' }}">
+        <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-triangle-exclamation' if category == 'warning' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
+        <span>{{ message }}</span>
+      </div>
+      {% endfor %}
+      {% endwith %}
+
+      <form method="POST" class="lg-form lg-in" id="lgForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="lg-field">
+          <label for="email" class="lp-label">E-mail</label>
+          <input type="email" id="email" name="email" required autocomplete="email" autofocus
+                 value="{{ request.form.get('email', '') }}" placeholder="voce@empresa.com.br" class="lp-input" />
         </div>
-
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 transition-colors">
-            <form method="POST" class="space-y-5">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div>
-                    <label for="email" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
-                    <input type="email" id="email" name="email" required autocomplete="email"
-                        class="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
-                </div>
-
-                <div>
-                    <label for="password" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Senha</label>
-                    <input type="password" id="password" name="password" required autocomplete="current-password"
-                        class="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
-                </div>
-
-                <button type="submit"
-                    class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-lg shadow-sm hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
-                    Entrar
-                </button>
-            </form>
+        <div class="lg-field">
+          <label for="password" class="lp-label">Senha</label>
+          <div class="lg-pass">
+            <input type="password" id="password" name="password" required autocomplete="current-password" class="lp-input" />
+            <button type="button" class="lg-eye" id="lgEye" aria-label="Mostrar senha" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+          </div>
+          <p class="lg-caps" id="lgCaps" hidden><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Caps Lock ligado</p>
         </div>
+        <button type="submit" class="lp-btn lg-submit" id="lgSubmit">
+          <span class="lg-submit__txt">Entrar</span>
+          <span class="lg-submit__bar" aria-hidden="true"></span>
+        </button>
+      </form>
+
+      <p class="lg-foot lg-in">Ainda não tem acesso? <a href="{{ url_for('public.index') }}#lista-espera">Entrar na lista de espera</a></p>
     </div>
+
+    <p class="lp-mono lg-copy">&copy; 2026 Bora Contratar</p>
+  </section>
+
+  <section class="lg-stage" aria-hidden="true">
+    <div class="lg-stage__atmo" data-depth="0.2"></div>
+    <div class="lg-preview" data-depth="0.5">
+      <div class="lp-win__top">
+        <span class="lp-win__crumb">Painel <b>/</b> Analista Financeiro Pleno</span>
+        <span class="lp-chip lp-chip--good">Triagem por IA</span>
+      </div>
+      <div class="lg-preview__head">
+        <span class="lp-mono"><span id="lgRead">9</span> de 9 currículos lidos</span>
+      </div>
+      <div class="lp-board lg-board" id="lgBoard">
+        {% for chave, titulo, cards in amostra %}
+        <div class="lp-lane lp-lane--{{ chave }}">
+          <div class="lp-lane__head"><span>{{ titulo }}</span><span class="lp-mono">{{ cards|length }}</span></div>
+          <ol class="lp-lane__list">
+            {% for ini, nome, nota in cards %}
+            <li class="lp-cv"><span class="lp-av">{{ ini }}</span><span class="lp-cv__name">{{ nome }}</span><span class="lp-score lp-score--{{ 'good' if nota >= 75 else 'mid' if nota >= 45 else 'low' }}">{{ nota }}</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="lg-float lg-float--card" data-depth="0.9">
+      <span class="lp-av lp-av--lg">MA</span>
+      <div><b>Marina A.</b><small class="lp-mono">nota 90 · entrevistar</small></div>
+    </div>
+    <div class="lg-float lg-float--mail" data-depth="1.2">
+      <i class="fa-regular fa-envelope" aria-hidden="true"></i> Entrevista confirmada · quinta, 14h
+    </div>
+    <p class="lg-stage__cap lp-mono">Exemplo ilustrativo com dados fictícios.</p>
+  </section>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/login.js') }}" defer></script>
 {% endblock %}

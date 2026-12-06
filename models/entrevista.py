@@ -1,5 +1,5 @@
 import logging
-from database.conexao_supabase import get_supabase_client, get_tenant_id
+from database.conexao_supabase import select_tenant, update_tenant, delete_tenant, get_supabase_client, get_tenant_id, supabase_select, supabase_insert, supabase_update
 
 logger = logging.getLogger(__name__)
 
@@ -7,62 +7,38 @@ def criar_etapas_padrao(vaga_id):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return
-    client = get_supabase_client()
     etapas = [
         {"tenant_id": tenant_id, "vaga_id": vaga_id, "titulo": "Entrevista RH", "ordem": 1, "responsavel_papel": "rh"},
         {"tenant_id": tenant_id, "vaga_id": vaga_id, "titulo": "Entrevista Gestor", "ordem": 2, "responsavel_papel": "gestor"},
     ]
-    for etapa in etapas:
-        client.table("etapas_entrevista").insert(etapa).execute()
+    supabase_insert("etapas_entrevista", etapas)
 
 
 def copiar_etapas_da_ficha(vaga_id, ficha_id):
-    """
-    BUG 1 FIX: Anteriormente a funcao ignorava o pipeline_personalizado e sempre
-    criava etapas padrao, tornando o recurso de ficha com pipeline completamente inoperante.
+    """Cria as etapas padrão (RH + Gestor) e marca na vaga se a ficha pede pipeline personalizado.
 
-    pipeline_personalizado e um BOOLEAN na tabela fichas_tecnicas.
-    - False (ou null): cria as etapas padrao simples (RH + Gestor).
-    - True: marca a vaga como pre_definido e cria as etapas padrao como base.
-      NOTA TECNICA: Para suportar etapas personalizadas reais por ficha, sera necessario
-      criar uma tabela `etapas_ficha` (migration futura) e copiar suas linhas aqui.
+    shortcut: etapas personalizadas por ficha ainda não existem (falta uma tabela etapas_ficha);
+    até lá, as duas opções criam as mesmas etapas.
     """
     tenant_id = get_tenant_id()
     if not tenant_id:
         return
-    client = get_supabase_client()
-    ficha = client.table("fichas_tecnicas").select("*").eq("id", ficha_id).eq("tenant_id", tenant_id).limit(1).execute()
-    if not ficha.data:
-        return criar_etapas_padrao(vaga_id)
-
-    pipeline_personalizado = ficha.data[0].get("pipeline_personalizado")
-
-    if pipeline_personalizado:
-        # Ficha marcada com pipeline personalizado: atualiza flag na vaga
-        # e cria as etapas padrao como baseline (ponto de partida para customizacao).
-        client.table("vagas").update({"pipeline_tipo": "pre_definido"}).eq("id", vaga_id).eq("tenant_id", tenant_id).execute()
-    else:
-        # Ficha sem pipeline personalizado: usa etapas padrao e pipeline manual.
-        client.table("vagas").update({"pipeline_tipo": "manual"}).eq("id", vaga_id).eq("tenant_id", tenant_id).execute()
-
+    ficha = supabase_select("fichas_tecnicas", filters={"id": ficha_id, "tenant_id": tenant_id}, limit=1)
+    if ficha.data:
+        tipo = "pre_definido" if ficha.data[0].get("pipeline_personalizado") else "manual"
+        supabase_update("vagas", {"pipeline_tipo": tipo}, filters={"id": vaga_id, "tenant_id": tenant_id})
     criar_etapas_padrao(vaga_id)
 
 
 def get_etapas_da_vaga(vaga_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return []
-    client = get_supabase_client()
-    result = client.table("etapas_entrevista").select("*").eq("vaga_id", vaga_id).eq("tenant_id", tenant_id).order("ordem", desc=False).execute()
-    return result.data if result.data else []
+    return select_tenant("etapas_entrevista", filters={"vaga_id": vaga_id}, order_by="ordem", ascending=True)
 
 
 def adicionar_etapa(vaga_id, titulo, descricao="", responsavel_papel=None):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return None
-    client = get_supabase_client()
-    ultima = client.table("etapas_entrevista").select("ordem").eq("vaga_id", vaga_id).eq("tenant_id", tenant_id).order("ordem", desc=True).limit(1).execute()
+    ultima = supabase_select("etapas_entrevista", columns="ordem", filters={"vaga_id": vaga_id, "tenant_id": tenant_id}, order_by="ordem", ascending=False, limit=1)
     prox_ordem = (ultima.data[0]["ordem"] + 1) if ultima.data else 1
     payload = {
         "tenant_id": tenant_id,
@@ -72,24 +48,35 @@ def adicionar_etapa(vaga_id, titulo, descricao="", responsavel_papel=None):
         "ordem": prox_ordem,
         "responsavel_papel": responsavel_papel,
     }
-    result = client.table("etapas_entrevista").insert(payload).execute()
-    return result.data[0] if result.data else None
+    result = supabase_insert("etapas_entrevista", payload)
+    etapa = result.data[0] if result.data else None
+    if etapa:
+        # Quem já está em entrevistas ganha a etapa nova; sem isso nunca chegaria ao total de etapas aprovadas
+        em_andamento = supabase_select("candidaturas", columns="id",
+                                       filters={"vaga_id": vaga_id, "tenant_id": tenant_id, "status": "Em_Entrevistas"}).data or []
+        if em_andamento:
+            supabase_insert("entrevistas_candidato", [
+                {"candidatura_id": c["id"], "etapa_id": etapa["id"], "tenant_id": tenant_id, "status": "pendente"}
+                for c in em_andamento])
+    return etapa
 
 
 def remover_etapa(etapa_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("etapas_entrevista").delete().eq("id", etapa_id).eq("tenant_id", tenant_id).execute()
+    delete_tenant("etapas_entrevista", filters={"id": etapa_id})
 
 
 def get_etapa_by_id(etapa_id):
+    linhas = select_tenant("etapas_entrevista", filters={"id": etapa_id}, limit=1)
+    return linhas[0] if linhas else None
+
+
+def get_entrevista_com_vaga(entrevista_id):
+    """Busca um registro de entrevistas_candidato com o vaga_id da etapa associada."""
     tenant_id = get_tenant_id()
     if not tenant_id:
         return None
     client = get_supabase_client()
-    result = client.table("etapas_entrevista").select("*").eq("id", etapa_id).eq("tenant_id", tenant_id).limit(1).execute()
+    result = client.table("entrevistas_candidato").select("*, etapas_entrevista!inner(vaga_id)").eq("id", str(entrevista_id)).eq("tenant_id", tenant_id).limit(1).execute()
     return result.data[0] if result.data else None
 
 
@@ -100,6 +87,11 @@ def iniciar_entrevistas_candidato(candidatura_id, vaga_id, agendado_para=None):
     client = get_supabase_client()
     cid = str(candidatura_id)
     vid = str(vaga_id)
+
+    # Só quem foi selecionado (ou já está em entrevistas, para reagendar) entra: reprovado e contratado não voltam
+    atual = client.table("candidaturas").select("status").eq("id", cid).eq("tenant_id", tenant_id).limit(1).execute()
+    if not atual.data or atual.data[0]["status"] not in ("Selecionado", "Em_Entrevistas"):
+        return []
 
     existentes = client.table("entrevistas_candidato").select("id, etapa_id, status").eq("candidatura_id", cid).eq("tenant_id", tenant_id).execute()
     if existentes.data:
@@ -159,6 +151,15 @@ def get_progresso_candidato(candidatura_id):
     return result.data if result.data else []
 
 
+def _nome_candidato(client, candidatura_id, tenant_id):
+    """Nome do candidato da candidatura (o nome fica na tabela candidatos), ou None se não existir."""
+    r = (client.table("candidaturas").select("candidatos!candidaturas_candidato_id_fkey(nome)")
+         .eq("id", candidatura_id).eq("tenant_id", tenant_id).limit(1).execute())
+    if not r.data:
+        return None
+    return (r.data[0].get("candidatos") or {}).get("nome", "")
+
+
 def avancar_etapa(entrevista_id, status, feedback="", entrevistador_id=None, agendado_para=None):
     tenant_id = get_tenant_id()
     if not tenant_id:
@@ -174,7 +175,6 @@ def avancar_etapa(entrevista_id, status, feedback="", entrevistador_id=None, age
     vaga_id = entrevista_atual.data[0]["etapas_entrevista"]["vaga_id"]
     candidatura_id = entrevista_atual.data[0]["candidatura_id"]
     ordem_atual = entrevista_atual.data[0]["etapas_entrevista"]["ordem"]
-    etapa_atual_titulo = entrevista_atual.data[0]["etapas_entrevista"]["titulo"]
 
     payload = {
         "status": status,
@@ -192,11 +192,11 @@ def avancar_etapa(entrevista_id, status, feedback="", entrevistador_id=None, age
         client.table("candidaturas").update({"status": "Reprovado", "updated_at": "now()"}).eq("id", candidatura_id).eq("tenant_id", tenant_id).execute()
         from models.notificacao import notificar_candidato_reprovado
         vaga_info = client.table("vagas").select("id, titulo").eq("id", vaga_id).eq("tenant_id", tenant_id).limit(1).execute()
-        cand_info = client.table("candidaturas").select("nome").eq("id", candidatura_id).eq("tenant_id", tenant_id).limit(1).execute()
-        if vaga_info.data and cand_info.data:
+        cand_nome = _nome_candidato(client, candidatura_id, tenant_id)
+        if vaga_info.data and cand_nome is not None:
             notificar_candidato_reprovado(
                 {"id": vaga_id, "titulo": vaga_info.data[0].get("titulo", "")},
-                cand_info.data[0].get("nome", ""),
+                cand_nome,
                 candidatura_id
             )
         return
@@ -230,10 +230,10 @@ def avancar_etapa(entrevista_id, status, feedback="", entrevistador_id=None, age
                         from models.notificacao import notificar_entrevista_agendada
                         from models.vaga import get_vaga_by_id
                         vaga_obj = get_vaga_by_id(vaga_id)
-                        cand_info = client.table("candidaturas").select("nome").eq("id", candidatura_id).eq("tenant_id", tenant_id).limit(1).execute()
-                        if vaga_obj and cand_info.data:
+                        cand_nome = _nome_candidato(client, candidatura_id, tenant_id)
+                        if vaga_obj and cand_nome is not None:
                             notificar_entrevista_agendada(
-                                vaga_obj, cand_info.data[0]["nome"], prox_ent_id, agendado_para, candidatura_id
+                                vaga_obj, cand_nome, prox_ent_id, agendado_para, candidatura_id
                             )
                     except Exception as e:
                         logger.error(f"Erro ao notificar agendamento em avancar_etapa: {e}")
@@ -247,29 +247,81 @@ def avancar_etapa(entrevista_id, status, feedback="", entrevistador_id=None, age
             client.table("candidaturas").update({"status": "Aprovado_Entrevistas", "updated_at": "now()"}).eq("id", candidatura_id).eq("tenant_id", tenant_id).execute()
             from models.notificacao import notificar_candidato_aprovado
             vaga_info = client.table("vagas").select("id, titulo").eq("id", vaga_id).eq("tenant_id", tenant_id).limit(1).execute()
-            cand_info = client.table("candidaturas").select("nome").eq("id", candidatura_id).eq("tenant_id", tenant_id).limit(1).execute()
-            if vaga_info.data and cand_info.data:
+            cand_nome = _nome_candidato(client, candidatura_id, tenant_id)
+            if vaga_info.data and cand_nome is not None:
                 notificar_candidato_aprovado(
                     {"id": vaga_id, "titulo": vaga_info.data[0].get("titulo", "")},
-                    cand_info.data[0].get("nome", ""),
+                    cand_nome,
                     candidatura_id
                 )
 
 
-def get_vagas_com_selecionados():
+STATUS_EM_ENTREVISTA = ("Em_Entrevistas", "Aprovado_Entrevistas")
+
+
+def get_vagas_entrevistas_resumo():
+    """Vagas com atividade de entrevista, já com as contagens que a lista exibe.
+
+    Substitui um laço que fazia, por vaga, 3 consultas (e mais 1 por candidato
+    para o progresso) só para contar. Aqui são 3 a 4 consultas no total,
+    independentemente de quantas vagas e candidaturas existam.
+    """
+    from database.conexao_supabase import supabase_select_all
+    from models.vaga import get_all_vagas_status
+
     tenant_id = get_tenant_id()
     if not tenant_id:
         return []
-    client = get_supabase_client()
-    result = client.table("candidaturas").select("vaga_id").eq("tenant_id", tenant_id).eq("status", "Selecionado").execute()
-    return list(set(row["vaga_id"] for row in (result.data or []) if row.get("vaga_id")))
+
+    # 1) Uma leitura leve das candidaturas relevantes (só vaga e status)
+    cands = supabase_select_all(
+        "candidaturas", columns="vaga_id,status",
+        filters={"tenant_id": tenant_id},
+        in_filters={"status": ["Selecionado", *STATUS_EM_ENTREVISTA]},
+    )
+    em_entrevista, selecionados = {}, {}
+    for c in cands:
+        vid = c.get("vaga_id")
+        if not vid:
+            continue
+        alvo = selecionados if c["status"] == "Selecionado" else em_entrevista
+        alvo[vid] = alvo.get(vid, 0) + 1
+
+    # 2) Vagas: as "em entrevistas" + as que têm candidatos selecionados/em entrevista
+    vagas = get_all_vagas_status(["em_entrevistas"])
+    ids = {v["id"] for v in vagas}
+    faltantes = [vid for vid in {*em_entrevista, *selecionados} if vid not in ids]
+    for i in range(0, len(faltantes), 100):  # em blocos, para não estourar a URL
+        extras = supabase_select(
+            "vagas", filters={"tenant_id": tenant_id},
+            in_filters={"id": faltantes[i:i + 100]},
+        )
+        vagas.extend(extras.data or [])
+
+    # 3) Quantidade de etapas por vaga, numa só leitura
+    etapas = {}
+    for row in supabase_select_all("etapas_entrevista", columns="vaga_id", filters={"tenant_id": tenant_id}):
+        etapas[row["vaga_id"]] = etapas.get(row["vaga_id"], 0) + 1
+
+    for v in vagas:
+        v["candidatos_entrevista"] = em_entrevista.get(v["id"], 0)
+        v["candidatos_selecionados"] = selecionados.get(v["id"], 0)
+        v["etapas"] = etapas.get(v["id"], 0)
+        v["tem_selecionados"] = v["candidatos_selecionados"] > 0
+    return vagas
+
 
 def get_candidatos_selecionados(vaga_id):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return []
-    client = get_supabase_client()
-    result = client.table("candidaturas").select("*, candidatos!candidaturas_candidato_id_fkey(nome, email)").eq("vaga_id", vaga_id).eq("tenant_id", tenant_id).eq("status", "Selecionado").order("nota", desc=True).execute()
+    result = supabase_select(
+        "candidaturas",
+        columns="*, candidatos!candidaturas_candidato_id_fkey(nome, email)",
+        filters={"vaga_id": vaga_id, "tenant_id": tenant_id, "status": "Selecionado"},
+        order_by="nota",
+        ascending=False,
+    )
 
     data = result.data if result.data else []
     for row in data:
@@ -277,22 +329,6 @@ def get_candidatos_selecionados(vaga_id):
         row["nome"] = cand.get("nome", "")
         row["email"] = cand.get("email", "")
     return data
-
-def get_candidatos_em_entrevista(vaga_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return []
-    client = get_supabase_client()
-    result = client.table("candidaturas").select("*, candidatos!candidaturas_candidato_id_fkey(nome, email)").eq("vaga_id", vaga_id).eq("tenant_id", tenant_id).in_("status", ["Em_Entrevistas", "Aprovado_Entrevistas"]).order("nota", desc=True).execute()
-
-    data = result.data if result.data else []
-    for row in data:
-        cand = row.pop("candidatos", {}) or {}
-        row["nome"] = cand.get("nome", "")
-        row["email"] = cand.get("email", "")
-        row["progresso"] = get_progresso_candidato(row["id"])
-    return data
-
 
 def get_candidatos_pipeline_por_vaga(vaga_id):
     tenant_id = get_tenant_id()
@@ -314,13 +350,24 @@ def get_candidatos_pipeline_por_vaga(vaga_id):
     colunas["banco_talentos"] = {"id": "banco_talentos", "tipo": "final", "titulo": "Banco de Talentos", "icone": "fa-star", "cor": "amber", "candidatos": []}
     colunas["contratado"] = {"id": "contratado", "tipo": "final", "titulo": "Contratado", "icone": "fa-handshake", "cor": "blue", "candidatos": []}
 
+    # Progresso de todos os candidatos em poucas consultas (em blocos, para a URL não estourar)
+    progresso_por_candidatura = {}
+    ids = [c["id"] for c in candidaturas]
+    for i in range(0, len(ids), 100):
+        linhas = client.table("entrevistas_candidato").select(
+            "*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey(titulo, ordem)"
+        ).in_("candidatura_id", ids[i:i + 100]).eq("tenant_id", tenant_id).execute().data or []
+        for p in linhas:
+            progresso_por_candidatura.setdefault(p["candidatura_id"], []).append(p)
+
     for c in candidaturas:
         cand = c.pop("candidatos", {}) or {}
         c["nome"] = cand.get("nome", "")
         c["email"] = cand.get("email", "")
 
-        progresso = client.table("entrevistas_candidato").select("*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey(titulo, ordem)").eq("candidatura_id", c["id"]).eq("tenant_id", tenant_id).order("etapa_id", desc=False).execute()
-        c["progresso"] = progresso.data or []
+        # Na ordem das etapas: a "etapa atual" é a primeira que ainda não terminou
+        c["progresso"] = sorted(progresso_por_candidatura.get(c["id"], []),
+                                key=lambda p: (p.get("etapas_entrevista") or {}).get("ordem", 0))
 
         c["pendente_entrevista_id"] = None
         for p in c["progresso"]:
@@ -360,11 +407,7 @@ def get_candidatos_pipeline_por_vaga(vaga_id):
     return {"etapas": etapas, "colunas": colunas}
 
 def agendar_entrevista(entrevista_id, agendado_para):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("entrevistas_candidato").update({"status": "agendado", "agendado_para": agendado_para}).eq("id", entrevista_id).eq("tenant_id", tenant_id).execute()
+    update_tenant("entrevistas_candidato", {"status": "agendado", "agendado_para": agendado_para}, filters={"id": entrevista_id})
 
 
 def get_agendamentos():
@@ -375,7 +418,7 @@ def get_agendamentos():
     
     # Query otimizada com join para candidaturas e candidatos para evitar N+1 queries
     result = client.table("entrevistas_candidato") \
-        .select("*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey(*), candidaturas!inner(nome, vaga_id, vagas!inner(titulo), candidatos!inner(nome, email))") \
+        .select("*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey(*), candidaturas!inner(vaga_id, vagas!candidaturas_vaga_id_fkey!inner(titulo), candidatos!candidaturas_candidato_id_fkey!inner(nome, email))") \
         .eq("tenant_id", tenant_id) \
         .eq("status", "agendado") \
         .not_.is_("agendado_para", "null") \
@@ -410,11 +453,7 @@ def get_agendamentos():
 
 
 def reagendar_entrevista(entrevista_id, agendado_para):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("entrevistas_candidato").update({
+    update_tenant("entrevistas_candidato", {
         "status": "agendado",
         "agendado_para": agendado_para,
-    }).eq("id", entrevista_id).eq("tenant_id", tenant_id).execute()
+    }, filters={"id": entrevista_id})

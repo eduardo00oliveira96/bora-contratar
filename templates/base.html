@@ -5,21 +5,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Bora Contratar{% endblock %}</title>
+    {% block meta %}
+    <meta name="description" content="Plataforma de recrutamento e seleção inteligente.">
+    <meta property="og:title" content="Bora Contratar">
+    <meta property="og:description" content="Plataforma de recrutamento e seleção inteligente.">
+    <meta property="og:image" content="{{ url_for('static', filename='Logo-maleta.png', _external=True) }}">
+    <meta property="og:type" content="website">
+    {% endblock %}
     <!-- Favicon -->
     <link rel="icon" href="{{ url_for('static', filename='Logo-maleta.png') }}" type="image/png">
     <!-- Tailwind CSS (CDN para MVP, idealmente usar PostCSS em prod) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts (Inter) -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Texto rico: estilos de exibição e do editor -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/rich-editor.css') }}">
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- Flatpickr (Date & Time Picker) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css" id="flatpickr-dark-theme" disabled>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
-
     <script>
         tailwind.config = {
             darkMode: 'media',
@@ -66,6 +69,7 @@
 <body class="text-slate-800 dark:text-slate-200 antialiased min-h-screen flex flex-col transition-colors duration-200">
 
 {% block layout %}
+    {% block navbar %}
     <!-- Header / Navbar -->
     <header
         class="bg-white dark:bg-slate-900 shadow-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 transition-colors duration-200">
@@ -135,6 +139,7 @@
             </div>
         </div>
     </header>
+    {% endblock %}
 
     <!-- Main Content -->
     <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -173,34 +178,8 @@
             </p>
         </div>
     </footer>
-{% endblock %}
-
-<script>
-(function() {
-  var darkCss = document.getElementById('flatpickr-dark-theme');
-  var mq = window.matchMedia('(prefers-color-scheme: dark)');
-
-  function toggleDarkTheme(e) {
-    if (darkCss) darkCss.disabled = !e.matches;
-  }
-  toggleDarkTheme(mq);
-  mq.addEventListener('change', toggleDarkTheme);
-
-  document.addEventListener('DOMContentLoaded', function() {
-    flatpickr('input[type="datetime-local"]', {
-      enableTime: true,
-      time_24hr: true,
-      dateFormat: 'Y-m-d H:i',
-      locale: 'pt',
-      defaultHour: 9,
-      defaultMinute: 0
-    });
-  });
-})();
-</script>
-
 {% block scripts %}{% endblock %}
-
+{% endblock %}
 </body>
 
 </html>

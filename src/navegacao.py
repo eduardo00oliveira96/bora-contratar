@@ -1,0 +1,120 @@
+"""Menu lateral do painel admin, definido como dados.
+
+Cada item declara quais papéis o veem e quais endpoints o deixam "ativo",
+em vez de comparar pedaços do nome do endpoint dentro do template.
+"""
+from dataclasses import dataclass
+
+GESTAO = ("admin", "rh", "superadmin")
+TODOS = ("admin", "rh", "superadmin", "gestor", "aprovador")
+ADMINS = ("admin", "superadmin")
+
+
+@dataclass(frozen=True)
+class Item:
+    rotulo: str
+    icone: str                       # classe FontAwesome, ex.: "fa-solid fa-briefcase"
+    endpoint: str | None = None      # None em grupos (só abrem o submenu)
+    papeis: tuple = TODOS
+    casa: tuple = ()                 # outros endpoints que mantêm este item ativo
+    filhos: tuple = ()
+    badge: str | None = None         # "notificacoes" | texto fixo iniciado em "="
+
+    def corresponde(self, endpoint):
+        if endpoint is None:
+            return False
+        if endpoint == self.endpoint or endpoint in self.casa:
+            return True
+        return any(f.corresponde(endpoint) for f in self.filhos)
+
+
+@dataclass(frozen=True)
+class Secao:
+    titulo: str | None
+    itens: tuple
+
+
+MENU = (
+    Secao(None, (
+        Item("Dashboard", "fa-solid fa-gauge-high", "admin.dashboard", GESTAO),
+        Item("Minhas solicitações", "fa-solid fa-list-check", "admin.dashboard", ("gestor",),
+             casa=("solicitacao.detalhes", "solicitacao.ajustar")),
+        Item("Aprovações pendentes", "fa-solid fa-clipboard-check", "admin.dashboard", ("aprovador",),
+             casa=("solicitacao.detalhes",)),
+    )),
+    Secao("Recrutamento", (
+        Item("Vagas", "fa-solid fa-briefcase", papeis=GESTAO, filhos=(
+            Item("Todas as vagas", "fa-solid fa-list-ul", "admin.vagas_listar", GESTAO,
+                 casa=("admin.vaga_editar", "admin.vaga_candidatos", "admin.vaga_comparar")),
+            Item("Nova vaga", "fa-solid fa-circle-plus", "admin.vaga_nova", GESTAO),
+        )),
+        Item("Candidaturas", "fa-solid fa-id-card", "admin.candidaturas_listar", GESTAO,
+             casa=("admin.candidato_detalhes", "admin.candidaturas_travadas")),
+        Item("Admissões", "fa-solid fa-file-signature", "admissao.listar", GESTAO, casa=("admissao.detalhe",)),
+        Item("Banco de talentos", "fa-solid fa-star", "admin.banco_talentos", GESTAO),
+        Item("Entrevistas", "fa-solid fa-comments", "admin.entrevistas_listar", GESTAO,
+             casa=("entrevista.pipeline", "entrevista.candidato_progresso",
+                   "entrevista.candidato_vista", "entrevista.candidato_curriculo")),
+        Item("Agenda", "fa-solid fa-calendar-days", "entrevista.agenda", GESTAO),
+        Item("Fichas técnicas", "fa-solid fa-file-lines", papeis=GESTAO, filhos=(
+            Item("Fichas", "fa-solid fa-list-ul", "admin.fichas_listar", GESTAO,
+                 casa=("admin.fichas_nova", "admin.fichas_editar")),
+            Item("Benefícios", "fa-solid fa-gift", "admin.beneficios_listar", GESTAO,
+                 casa=("admin.beneficios_novo", "admin.beneficios_editar")),
+            Item("Formulários de admissão", "fa-solid fa-folder-open", "admissao.modelos_listar", GESTAO,
+                 casa=("admissao.modelos_novo", "admissao.modelos_editar")),
+        )),
+    )),
+    Secao("Solicitações", (
+        Item("Nova solicitação", "fa-solid fa-pen-to-square", "solicitacao.nova",
+             ("admin", "rh", "superadmin", "gestor")),
+        Item("Solicitações", "fa-solid fa-inbox", "admin.solicitacoes_listar", GESTAO,
+             casa=("solicitacao.detalhes", "solicitacao.ajustar", "solicitacao.triar")),
+        Item("Notificações", "fa-solid fa-bell", "notificacao.listar", TODOS, badge="notificacoes"),
+    )),
+    Secao("Administração", (
+        Item("Usuários", "fa-solid fa-user-gear", "auth.gerenciar_usuarios", ADMINS),
+        Item("Minha empresa", "fa-solid fa-building", "admin.configurar_empresa", ADMINS),
+        Item("Plano", "fa-solid fa-crown", "admin.upgrade", ADMINS, badge="=Freemium"),
+    )),
+)
+
+PAPEIS_ROTULO = {
+    "superadmin": "Super Admin", "admin": "Admin", "rh": "RH",
+    "gestor": "Gestor", "aprovador": "Aprovador",
+}
+
+
+def _item_para_dict(item, papel, endpoint):
+    filhos = [_item_para_dict(f, papel, endpoint) for f in item.filhos if papel in f.papeis]
+    ativo = item.corresponde(endpoint)
+    return {
+        "rotulo": item.rotulo,
+        "icone": item.icone,
+        "endpoint": item.endpoint,
+        "ativo": ativo,
+        "aberto": bool(filhos) and ativo,   # grupo abre sozinho se um filho está ativo
+        "badge": item.badge,
+        "filhos": filhos,
+        "id": item.rotulo.lower().replace(" ", "-"),
+    }
+
+
+def montar_menu(papel, endpoint):
+    """Menu já filtrado pelo papel, com item ativo e a página atual (para o breadcrumb)."""
+    secoes, atual = [], None
+    for secao in MENU:
+        itens = [_item_para_dict(i, papel, endpoint) for i in secao.itens if papel in i.papeis]
+        if not itens:
+            continue
+        secoes.append({"titulo": secao.titulo, "itens": itens})
+        if atual is None:
+            for it in itens:
+                folha = next((f for f in it["filhos"] if f["ativo"]), None)
+                if folha:
+                    atual = {"secao": secao.titulo, "titulo": folha["rotulo"]}
+                    break
+                if it["ativo"] and not it["filhos"]:
+                    atual = {"secao": secao.titulo, "titulo": it["rotulo"]}
+                    break
+    return {"secoes": secoes, "atual": atual}
