@@ -1,0 +1,60 @@
+{# Base do portal do candidato: página de carreira, lista de vagas e vaga.
+   A cor da empresa vira o acento; o texto sobre ela fica claro ou escuro conforme o brilho da cor. #}
+{% extends "base.html" %}
+
+{% block meta %}{% block portal_meta %}{% endblock %}{% endblock %}
+
+{% block head %}
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}" />
+{% set tem_empresa = empresa is defined and empresa %}
+{% set marca = (empresa.cor_primaria if tem_empresa and empresa.cor_primaria else '#ea580c') %}
+{% set marca2 = (empresa.cor_secundaria if tem_empresa and empresa.cor_secundaria else marca) %}
+{# Luminância relativa (aprox. gama 2.2): decide texto claro/escuro sobre a cor e ajusta a cor como texto no tema claro e no escuro #}
+{% macro lum(c) %}{{ 0.2126 * (c[1:3]|int(base=16) / 255) ** 2.2 + 0.7152 * (c[3:5]|int(base=16) / 255) ** 2.2 + 0.0722 * (c[5:7]|int(base=16) / 255) ** 2.2 }}{% endmacro %}
+{% set l1 = lum(marca)|float %}{% set l2 = lum(marca2)|float %}
+{% macro tinta(l) %}{{ '#ffffff' if 1.05 / (l + 0.05) >= (l + 0.05) / 0.062 else '#111827' }}{% endmacro %}
+<style>
+  .pt {
+    --brand: {{ marca }};
+    --brand-ink: {{ tinta(l1) }};
+    --brand-2: {{ marca2 }};
+    --brand-2-ink: {{ tinta(l2) }};
+    /* a cor da marca como texto: escurece no fundo claro / clareia no escuro, só quando falta contraste */
+    --brand-text-light: {{ marca if 1.05 / (l1 + 0.05) >= 4.5 else 'color-mix(in srgb, ' ~ marca ~ ' 60%, #000)' }};
+    --brand-text-dark: {{ marca if (l1 + 0.05) / 0.057 >= 4.5 else 'color-mix(in srgb, ' ~ marca ~ ' 45%, #fff)' }};
+  }
+</style>
+{% endblock %}
+
+{% block layout %}
+<div class="pt">
+  <header class="pt-bar">
+    <div class="pt-wrap pt-bar__in">
+      {% if empresa is defined and empresa %}
+      <a href="{{ url_for('public.pagina_carreira', slug=empresa.slug) }}" class="pt-org">
+        {% if empresa.logo_url %}<img src="{{ empresa.logo_url }}" alt="" class="pt-org__logo" />{% else %}<span class="pt-org__mono">{{ empresa.nome[:1] }}</span>{% endif %}
+        <span>{{ empresa.nome }}</span>
+      </a>
+      {% else %}
+      <a href="{{ url_for('public.listar_vagas') }}" class="pt-org"><span class="pt-org__mono"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></span><span>Vagas abertas</span></a>
+      {% endif %}
+      {% block bar_end %}{% endblock %}
+    </div>
+  </header>
+
+  <main class="pt-main">
+    {% block portal %}{% endblock %}
+  </main>
+
+  <footer class="pt-foot">
+    <div class="pt-wrap pt-foot__in">
+      <span>Processo seletivo via Bora Contratar</span>
+      <a href="{{ url_for('public.privacidade') }}">Política de Privacidade</a>
+    </div>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='js/portal.js') }}" defer></script>
+{% endblock %}

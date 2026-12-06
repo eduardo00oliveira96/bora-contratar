@@ -45,6 +45,7 @@ out/
 bin/
 obj/
 upload_curriculos
+data/
 
 # --- Linguagens Específicas ---
 
@@ -84,3 +85,19 @@ bun.lock
 # *.jpg
 # *.gif
 # *.mp4
+# scroll-craft (verificação local)
+scrollcraft/builds/*/node_modules/
+scrollcraft/builds/*/lab/
+scrollcraft/builds/*/package*.json
+scrollcraft/server.log
+
+scrollcraft/
+.mcp.json
+skills-lock.json
+.claude/
+
+# Ferramentas locais
+scrollcraft/
+.mcp.json
+skills-lock.json
+.claude/

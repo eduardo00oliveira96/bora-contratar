@@ -1,11 +1,13 @@
+import logging
 import os
 import time
 import uuid
 from werkzeug.utils import secure_filename
 from database.conexao_supabase import get_supabase_client
 
+logger = logging.getLogger(__name__)
+
 BUCKET_NAME = "curriculos"
-UPLOAD_DIR = "upload_curriculos"
 ALLOWED_EXTENSIONS = {'.pdf'}
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -39,7 +41,7 @@ def upload_curriculo(file_storage):
         )
         return safe_filename
     except Exception as e:
-        print(f"Erro ao fazer upload para Supabase Storage: {e}")
+        logger.error("Erro ao fazer upload para Supabase Storage: %s", e)
         return None
 
 
@@ -54,17 +56,6 @@ def get_curriculo_url(file_path, expires_in=3600):
         )
         return result.get("signedURL")
     except Exception as e:
-        print(f"Erro ao gerar URL signed: {e}")
+        logger.error("Erro ao gerar URL signed: %s", e)
         return None
 
-
-def delete_curriculo(file_path):
-    if not file_path:
-        return True
-    try:
-        client = get_supabase_client()
-        client.storage.from_(BUCKET_NAME).remove([file_path])
-        return True
-    except Exception as e:
-        print(f"Erro ao remover arquivo: {e}")
-        return False

@@ -1,349 +1,51 @@
 {% extends "base.html" %}
 
 {% block head %}
+{% include 'admin/_flatpickr.html' %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<style>
-  /* Sidebar collapsed state — desktop only */
-  @media (min-width: 768px) {
-    #sidebar.collapsed { width: 4rem; }
-    #sidebar.collapsed .sidebar-label,
-    #sidebar.collapsed .sidebar-section-title,
-    #sidebar.collapsed .sidebar-badge,
-    #sidebar.collapsed .sidebar-user-info,
-    #sidebar.collapsed .sidebar-user-name,
-    #sidebar.collapsed .sidebar-user-role { display: none; }
-    #sidebar.collapsed .sidebar-item { justify-content: center; padding-left: 0; padding-right: 0; }
-    #sidebar.collapsed .sidebar-item i { margin-right: 0; }
-    #sidebar.collapsed .sidebar-logo-text { display: none; }
-    #sidebar.collapsed .sidebar-footer { padding: 0.75rem 0.5rem; justify-content: center; }
-    #sidebar.collapsed .sidebar-footer .sidebar-user-info { display: none; }
-    #sidebar.collapsed .sidebar-footer .sidebar-logout { margin: 0; }
-    #sidebar.collapsed .group-sub { max-height: 0 !important; }
-    #sidebar.collapsed .group-arrow { display: none; }
-    #sidebar.collapsed nav { padding-left: 0.375rem; padding-right: 0.375rem; }
-  }
-
-  /* Expandable group arrow */
-  .group-arrow { transition: transform 0.2s ease; display: inline-block; }
-  .group-toggle[aria-expanded="true"] .group-arrow { transform: rotate(90deg); }
-  .group-sub { overflow: hidden; max-height: 0; transition: max-height 0.25s ease; }
-  .group-toggle[aria-expanded="true"] + .group-sub { max-height: 10rem; }
-
-  /* Tooltip for collapsed items */
-  #sidebar.collapsed .sidebar-item { position: relative; }
-  #sidebar.collapsed .sidebar-item::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
-    margin-left: 0.5rem;
-    padding: 0.375rem 0.625rem;
-    background: #1e293b;
-    color: #f1f5f9;
-    font-size: 0.75rem;
-    font-weight: 500;
-    border-radius: 0.375rem;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-    z-index: 100;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3);
-  }
-  #sidebar.collapsed .sidebar-item:hover::after { opacity: 1; }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-sidebar.css') }}">
 {% endblock %}
 
 {% block layout %}
-{% set papel = g.usuario.papel if g.usuario else '' %}
 {% set nome = g.usuario.nome if g.usuario else '' %}
-{% set iniciais = nome[:1] if nome else '?' %}
+{% set iniciais = nome[:1]|upper if nome else '?' %}
 
 <div class="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-900 transition-colors duration-200">
 
-  <!-- Mobile backdrop -->
-  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden" onclick="toggleSidebar()"></div>
+  <!-- Fundo escuro do menu no mobile -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 hidden md:hidden" aria-hidden="true"></div>
 
-  <!-- Sidebar -->
-  <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-60 lg:w-64 flex-shrink-0 bg-slate-900 text-white flex flex-col transition-all duration-300 ease-in-out -translate-x-full md:translate-x-0">
+  {% include 'admin/_sidebar.html' %}
+  <script>try{if(localStorage.getItem('sidebar_collapsed')==='1')document.getElementById('sidebar').classList.add('collapsed')}catch(e){}</script>
 
-    <!-- Logo -->
-    <div class="flex items-center justify-between h-16 px-4 lg:px-5 border-b border-slate-800 flex-shrink-0">
-      <a href="{{ url_for('admin.dashboard') }}" class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center flex-shrink-0">
-          <i class="fa-solid fa-briefcase text-white text-sm"></i>
-        </div>
-        <div class="sidebar-logo-text whitespace-nowrap">
-          <span class="text-base font-bold tracking-tight">Bora</span>
-          <span class="text-base font-light text-slate-300">Contratar</span>
-        </div>
-      </a>
-      <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-white transition-colors p-1">
-        <i class="fa-solid fa-xmark text-lg"></i>
-      </button>
-      <!-- Desktop collapse toggle -->
-      <button onclick="toggleCollapse()" class="hidden md:flex text-slate-400 hover:text-white transition-colors p-1 -mr-1" title="Recolher menu">
-        <i class="fa-solid fa-angles-left text-sm sidebar-collapse-icon"></i>
-      </button>
-    </div>
-
-    <!-- Scrollable nav area -->
-    <nav class="flex-1 overflow-y-auto py-4 px-2 lg:px-3 space-y-0.5 scrollbar-thin scrollbar-thumb-slate-700">
-
-      <!-- Dashboard — all roles -->
-      <a href="{{ url_for('admin.dashboard') }}"
-         data-tooltip="Dashboard"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint == 'admin.dashboard' %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-chart-pie w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Dashboard</span>
-      </a>
-
-      <!-- ===== RECRUTAMENTO ===== -->
-      {% if papel in ('admin', 'rh', 'superadmin') %}
-      <div class="pt-5 pb-1.5 px-3">
-        <p class="sidebar-section-title text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">Recrutamento</p>
-      </div>
-
-      <button type="button" data-group="vagas" data-tooltip="Vagas"
-         class="group-toggle sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 w-full text-left
-                {% if request.endpoint and request.endpoint in ('admin.vagas_listar', 'admin.vaga_nova', 'admin.vaga_editar') %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}"
-         aria-expanded="{% if request.endpoint and request.endpoint in ('admin.vaga_nova', 'admin.vaga_editar') %}true{% else %}false{% endif %}">
-        <i class="fa-solid fa-briefcase w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm flex-1">Vagas</span>
-        <i class="fa-solid fa-chevron-right group-arrow sidebar-label text-[10px] text-slate-500"></i>
-      </button>
-      <div class="group-sub pl-5">
-        <a href="{{ url_for('admin.vagas_listar') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-150
-                  {% if request.endpoint == 'admin.vagas_listar' %}text-brand-400 font-medium
-                  {% else %}text-slate-400 hover:text-white{% endif %}">
-          <i class="fa-solid fa-list w-5 text-center text-[10px]"></i>
-          <span class="sidebar-label text-xs">Todas as Vagas</span>
-        </a>
-        <a href="{{ url_for('admin.vaga_nova') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-150
-                  {% if request.endpoint == 'admin.vaga_nova' %}text-brand-400 font-medium
-                  {% else %}text-slate-400 hover:text-white{% endif %}">
-          <i class="fa-solid fa-plus w-5 text-center text-[10px]"></i>
-          <span class="sidebar-label text-xs">Nova Vaga</span>
-        </a>
-      </div>
-
-      <a href="{{ url_for('admin.candidaturas_listar') }}"
-         data-tooltip="Candidaturas"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint == 'admin.candidaturas_listar' %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-users w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Candidaturas</span>
-      </a>
-
-      <a href="{{ url_for('admin.banco_talentos') }}"
-         data-tooltip="Banco de Talentos"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint == 'admin.banco_talentos' %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-database w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Banco de Talentos</span>
-      </a>
-
-      <a href="{{ url_for('admin.entrevistas_listar') }}"
-         data-tooltip="Entrevistas"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'entrevista' in request.endpoint and 'agenda' not in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-people-arrows w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Entrevistas</span>
-      </a>
-
-      <a href="{{ url_for('entrevista.agenda') }}"
-         data-tooltip="Agenda"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'agenda' in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-calendar-days w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Agenda</span>
-      </a>
-
-      <button type="button" data-group="fichas" data-tooltip="Fichas Técnicas"
-         class="group-toggle sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 w-full text-left
-                {% if request.endpoint and ('fichas' in request.endpoint or 'beneficios' in request.endpoint) %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}"
-         aria-expanded="{% if request.endpoint and 'beneficios' in request.endpoint %}true{% else %}false{% endif %}">
-        <i class="fa-solid fa-file-lines w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm flex-1">Fichas Técnicas</span>
-        <i class="fa-solid fa-chevron-right group-arrow sidebar-label text-[10px] text-slate-500"></i>
-      </button>
-      <div class="group-sub pl-5">
-        <a href="{{ url_for('admin.fichas_listar') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-150
-                  {% if request.endpoint and 'fichas' in request.endpoint and 'beneficios' not in request.endpoint %}text-brand-400 font-medium
-                  {% else %}text-slate-400 hover:text-white{% endif %}">
-          <i class="fa-solid fa-list w-5 text-center text-[10px]"></i>
-          <span class="sidebar-label text-xs">Fichas</span>
-        </a>
-        <a href="{{ url_for('admin.beneficios_listar') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-150
-                  {% if request.endpoint and 'beneficios' in request.endpoint %}text-brand-400 font-medium
-                  {% else %}text-slate-400 hover:text-white{% endif %}">
-          <i class="fa-solid fa-gift w-5 text-center text-[10px]"></i>
-          <span class="sidebar-label text-xs">Benefícios</span>
-        </a>
-      </div>
-      {% endif %}
-
-      <!-- ===== SOLICITAÇÕES ===== -->
-      {% if papel in ('admin', 'rh', 'superadmin', 'gestor', 'aprovador') %}
-      <div class="pt-5 pb-1.5 px-3">
-        <p class="sidebar-section-title text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">Solicitações</p>
-      </div>
-      {% endif %}
-
-      {% if papel == 'gestor' %}
-      <a href="{{ url_for('admin.dashboard') }}"
-         data-tooltip="Minhas Solicitações"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'solicitacao' in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-clock w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Minhas Solicitações</span>
-      </a>
-      <a href="{{ url_for('solicitacao.nova') }}"
-         data-tooltip="Nova Solicitação"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint == 'solicitacao.nova' %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-plus w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Nova Solicitação</span>
-      </a>
-      {% endif %}
-
-      {% if papel == 'aprovador' %}
-      <a href="{{ url_for('admin.dashboard') }}"
-         data-tooltip="Aprovações Pendentes"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'aprovar' in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-check-double w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Aprovações Pendentes</span>
-      </a>
-      {% endif %}
-
-      {% if papel in ('admin', 'rh', 'superadmin') %}
-      <a href="{{ url_for('solicitacao.nova') }}"
-         data-tooltip="Nova Solicitação"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and request.endpoint == 'solicitacao.nova' %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-pen-to-square w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Nova Solicitação</span>
-      </a>
-      <a href="{{ url_for('admin.solicitacoes_listar') }}"
-         data-tooltip="Solicitações"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'solicitacoes' in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-inbox w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Solicitações</span>
-      </a>
-      {% endif %}
-
-      <!-- ===== NOTIFICAÇÕES ===== -->
-      {% if papel in ('admin', 'rh', 'superadmin', 'gestor', 'aprovador') %}
-      <a href="{{ url_for('notificacao.listar') }}"
-         data-tooltip="Notificações"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'notificacao' in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-regular fa-bell w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Notificações</span>
-        {% if notificacoes_nao_lidas > 0 %}
-        <span class="sidebar-badge ml-auto px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-500 text-white">{{ notificacoes_nao_lidas }}</span>
-        {% endif %}
-      </a>
-      {% endif %}
-
-      <!-- ===== ADMINISTRAÇÃO ===== -->
-      {% if papel in ('admin', 'superadmin') %}
-      <div class="pt-5 pb-1.5 px-3">
-        <p class="sidebar-section-title text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">Administração</p>
-      </div>
-
-      <a href="{{ url_for('auth.gerenciar_usuarios') }}"
-         data-tooltip="Usuários"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint and 'usuarios' in request.endpoint %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-users-gear w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm">Usuários</span>
-      </a>
-
-      <a href="{{ url_for('admin.upgrade') }}"
-         data-tooltip="Plano"
-         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                {% if request.endpoint == 'admin.upgrade' %}bg-brand-600/15 text-brand-400 border-l-[3px] border-brand-500 font-medium
-                {% else %}text-slate-300 hover:text-white hover:bg-slate-800/80{% endif %}">
-        <i class="fa-solid fa-crown w-5 text-center text-sm flex-shrink-0"></i>
-        <span class="sidebar-label text-sm flex-1">Plano</span>
-        <span class="sidebar-badge px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-brand-600/20 text-brand-400 border border-brand-600/30">Freemium</span>
-      </a>
-      {% endif %}
-
-      <!-- Spacer -->
-      <div class="pb-4"></div>
-    </nav>
-
-    <!-- User footer -->
-    <div class="sidebar-footer flex-shrink-0 px-3 lg:px-4 py-3 border-t border-slate-800">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-          {{ iniciais }}
-        </div>
-        <div class="sidebar-user-info flex-1 min-w-0">
-          <p class="sidebar-user-name text-sm font-medium text-white truncate leading-tight">{{ nome }}</p>
-          <span class="sidebar-user-role inline-block px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded mt-0.5
-            {% if papel == 'superadmin' %}bg-green-600/25 text-green-400
-            {% elif papel == 'admin' %}bg-purple-600/25 text-purple-400
-            {% elif papel == 'rh' %}bg-blue-600/25 text-blue-400
-            {% elif papel == 'aprovador' %}bg-indigo-600/25 text-indigo-400
-            {% else %}bg-amber-600/25 text-amber-400{% endif %}">
-            {{ {'superadmin':'Super Admin', 'admin':'Admin', 'rh':'RH', 'gestor':'Gestor', 'aprovador':'Aprovador'}.get(papel, papel) }}
-          </span>
-        </div>
-        <a href="{{ url_for('auth.logout') }}" class="sidebar-logout text-slate-500 hover:text-red-400 transition-colors p-1" title="Sair">
-          <i class="fa-solid fa-right-from-bracket"></i>
-        </a>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Right: Content Area -->
+  <!-- Área de conteúdo -->
   <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
-    <!-- Top bar -->
+    <!-- Barra superior -->
     <header class="flex items-center justify-between h-14 md:h-16 px-4 md:px-6 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex-shrink-0 transition-colors">
-      <div class="flex items-center gap-3">
-        <button onclick="toggleSidebar()" class="md:hidden text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors p-1 -ml-1" aria-label="Abrir menu">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" data-sidebar-open class="md:hidden text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors p-1 -ml-1"
+                aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">
           <i class="fa-solid fa-bars text-xl"></i>
         </button>
-        <div class="hidden md:flex items-center gap-2 text-sm text-slate-400">
-          <span class="text-brand-600 dark:text-brand-500 font-medium">{{ ('Recrutamento', 'Solicitações', 'Dashboard', 'Administração') | first }}</span>
-        </div>
+        {% if menu_admin and menu_admin.atual %}
+        <nav aria-label="Você está em" class="flex items-center gap-2 text-sm min-w-0">
+          {% if menu_admin.atual.secao %}
+          <span class="hidden sm:inline text-slate-400">{{ menu_admin.atual.secao }}</span>
+          <i class="hidden sm:inline fa-solid fa-chevron-right text-[9px] text-slate-300 dark:text-slate-600"></i>
+          {% endif %}
+          <span class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ menu_admin.atual.titulo }}</span>
+        </nav>
+        {% endif %}
       </div>
       <div class="flex items-center gap-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold text-xs flex-shrink-0" title="{{ nome }}">
-            {{ iniciais }}
-          </div>
+        <div class="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold text-xs flex-shrink-0" title="{{ nome }}">
+          {{ iniciais }}
         </div>
       </div>
     </header>
 
-    <!-- Flash Messages -->
+    <!-- Mensagens -->
     {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
     <div class="px-4 md:px-6 pt-4 space-y-2">
@@ -365,66 +67,13 @@
     {% endif %}
     {% endwith %}
 
-    <!-- Page Content -->
+    <!-- Conteúdo da página -->
     <main class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
       {% block content %}{% endblock %}
     </main>
   </div>
 </div>
 
-<script>
-// Mobile: toggle sidebar slide in/out
-function toggleSidebar() {
-  var sidebar = document.getElementById('sidebar');
-  var backdrop = document.getElementById('sidebar-backdrop');
-  sidebar.classList.toggle('-translate-x-full');
-  backdrop.classList.toggle('hidden');
-}
-
-// Desktop: toggle collapsed/expanded
-function toggleCollapse() {
-  var sidebar = document.getElementById('sidebar');
-  var icon = document.querySelector('.sidebar-collapse-icon');
-  sidebar.classList.toggle('collapsed');
-  if (sidebar.classList.contains('collapsed')) {
-    icon.classList.remove('fa-angles-left');
-    icon.classList.add('fa-angles-right');
-  } else {
-    icon.classList.remove('fa-angles-right');
-    icon.classList.add('fa-angles-left');
-  }
-}
-
-// Expandable groups: toggle + localStorage
-function initGroups() {
-  var toggles = document.querySelectorAll('.group-toggle[data-group]');
-  toggles.forEach(function(btn) {
-    var group = btn.getAttribute('data-group');
-    var key = 'sidebar_group_' + group;
-
-    // Restore state from localStorage
-    var saved = localStorage.getItem(key);
-    if (saved !== null) {
-      btn.setAttribute('aria-expanded', saved);
-    }
-
-    btn.addEventListener('click', function() {
-      var expanded = btn.getAttribute('aria-expanded') === 'true';
-      btn.setAttribute('aria-expanded', String(!expanded));
-      localStorage.setItem(key, String(!expanded));
-    });
-  });
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-  var backdrop = document.getElementById('sidebar-backdrop');
-  if (backdrop) {
-    backdrop.addEventListener('click', function() {
-      toggleSidebar();
-    });
-  }
-  initGroups();
-});
-</script>
+<script src="{{ url_for('static', filename='js/admin-sidebar.js') }}"></script>
 {% block scripts %}{% endblock %}
 {% endblock %}

@@ -1,5 +1,10 @@
 {% extends "admin_base.html" %}  
 
+{% block head %}
+{{ super() }}
+{% include 'admin/_rich_assets.html' %}
+{% endblock %}
+
 {% block title %} {% if vaga %}Editar Vaga{% else %}Nova Vaga{% endif %} | Bora Contratar {% endblock %}
 
 {% block content %}
@@ -42,6 +47,8 @@
                     class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
             </div>
 
+            {% include "admin/_admissao_modelo_select.html" %}
+
             <div>
                 <label for="local_trabalho"
                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Local de
@@ -78,7 +85,7 @@
                 <label for="descricao"
                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Descrição
                     da Vaga *</label>
-                <textarea id="descricao" name="descricao" rows="4" required
+                <textarea id="descricao" name="descricao" data-rich rows="4" required
                     class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">{{ vaga.descricao if vaga else '' }}</textarea>
             </div>
 
@@ -86,7 +93,7 @@
                 <label for="requisitos"
                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Responsabilidades
                     *</label>
-                <textarea id="requisitos" name="requisitos" rows="3" required
+                <textarea id="requisitos" name="requisitos" data-rich rows="3" required
                     class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">{{ vaga.requisitos if vaga else '' }}</textarea>
             </div>
 
@@ -95,7 +102,7 @@
                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Habilidades
                     Necessárias
                     *</label>
-                <textarea id="habilidades" name="habilidades" rows="3" required
+                <textarea id="habilidades" name="habilidades" data-rich rows="3" required
                     class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">{{ vaga.habilidades if vaga else '' }}</textarea>
             </div>
 
@@ -127,17 +134,17 @@
             <div class="md:col-span-2">
                 <label
                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2 transition-colors">Benefícios</label>
-                {% set possiveis = ['Vale Refeição', 'Vale Transporte', 'Plano de Saúde', 'Plano Odontológico', 'Auxílio
-                Home Office', 'Gympass'] %}
                 <div class="flex flex-wrap gap-3">
-                    {% for item in possiveis %}
+                    {% for item in beneficios_opcoes %}
                     <label
                         class="inline-flex items-center p-3 border border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                         <input type="checkbox" name="beneficios" value="{{ item }}"
                             class="rounded text-brand-600 focus:ring-brand-500 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 w-4 h-4 mr-2"
-                            {% if vaga and vaga.beneficios and item in vaga.beneficios %}checked{% endif %}>
+                            {% if item in beneficios_marcados %}checked{% endif %}>
                         <span class="text-sm font-medium text-slate-700 dark:text-slate-300">{{ item }}</span>
                     </label>
+                    {% else %}
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Nenhum benefício cadastrado. <a href="{{ url_for('admin.beneficios_listar') }}" class="text-brand-600 underline">Cadastre os benefícios da empresa</a>.</p>
                     {% endfor %}
                 </div>
             </div>

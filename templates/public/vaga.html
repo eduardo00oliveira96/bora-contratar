@@ -1,241 +1,126 @@
-{% extends "base.html" %}
+{% extends "public/_portal_base.html" %}
+{% set nome_org = empresa.nome if empresa else None %}
+{% block title %}{{ vaga.titulo }}{% if nome_org %} | {{ nome_org }}{% endif %}{% endblock %}
+{% block portal_meta %}
+<meta name="description" content="Vaga de {{ vaga.titulo }}{% if nome_org %} na {{ nome_org }}{% endif %}{% if vaga.local_trabalho %} · {{ vaga.local_trabalho }}{% endif %}.">
+<meta property="og:title" content="{{ vaga.titulo }}{% if nome_org %} | {{ nome_org }}{% endif %}">
+<meta property="og:description" content="Veja os detalhes e candidate-se.">
+<meta property="og:image" content="{{ (empresa.logo_url if empresa and empresa.logo_url) or url_for('static', filename='Logo-maleta.png', _external=True) }}">
+<meta property="og:type" content="website">
+{% endblock %}
 
-{% block title %}{{ vaga.titulo }} | Bora Contratar{% endblock %}
+{% block bar_end %}
+<a href="#candidatura" class="pt-btn pt-btn--sm pt-bar__cta">Candidatar-se</a>
+{% endblock %}
 
-{% block content %}
-<div class="mb-4">
-    <a href="{{ url_for('public.index') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center">
-        <i class="fa-solid fa-arrow-left mr-2"></i> Voltar para todas as vagas
-    </a>
+{% block portal %}
+{% set flashes = get_flashed_messages(with_categories=true) %}
+{% set enviada = flashes|selectattr(0, 'equalto', 'success')|list %}
+
+<div class="pt-wrap">
+  {% if ref == 'carreira' and empresa %}
+  <a href="{{ url_for('public.pagina_carreira', slug=empresa.slug) }}" class="pt-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Todas as vagas da {{ empresa.nome }}</a>
+  {% else %}
+  <a href="{{ url_for('public.listar_vagas') }}" class="pt-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Todas as vagas</a>
+  {% endif %}
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-    <!-- Main Info Column -->
-    <div class="lg:col-span-2 space-y-6">
-        <div
-            class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 transition-colors">
-            <h1 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-2 transition-colors">{{ vaga.titulo }}
-            </h1>
+<div class="pt-wrap pt-job-page">
+  <article class="pt-job-body">
+    <header class="pt-job-head">
+      {% if nome_org %}<p class="pt-job-head__org">{{ nome_org }}</p>{% endif %}
+      <h1 class="pt-h1">{{ vaga.titulo }}</h1>
+      <ul class="pt-facts">
+        {% if vaga.local_trabalho %}<li><span>Local</span><b>{{ vaga.local_trabalho }}</b></li>{% endif %}
+        {% if vaga.tipo_contrato %}<li><span>Contrato</span><b>{{ vaga.tipo_contrato }}</b></li>{% endif %}
+        <li><span>Salário</span><b>{% if vaga.divulgar_salario and vaga.salario %}R$ {{ "{:,.2f}".format(vaga.salario).replace(',', 'v').replace('.', ',').replace('v', '.') }}{% else %}A combinar{% endif %}</b></li>
+      </ul>
+    </header>
 
-            <div
-                class="flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-400 mb-6 transition-colors">
-                <span
-                    class="inline-flex items-center bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full font-medium transition-colors text-slate-700 dark:text-slate-200">
-                    <i class="fa-solid fa-file-contract text-brand-500 mr-2"></i> {{ vaga.tipo_contrato }}
-                </span>
-                <span
-                    class="inline-flex items-center bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full font-medium transition-colors text-slate-700 dark:text-slate-200">
-                    <i class="fa-solid fa-location-dot text-brand-500 mr-2"></i> {{ vaga.local_trabalho }}
-                </span>
-                <!-- <span class="inline-flex items-center bg-slate-100 px-3 py-1 rounded-full font-medium">
-                    <i class="fa-solid fa-hashtag text-brand-500 mr-2"></i> ID: {{ vaga.id }}
-                </span> -->
-            </div>
+    {% if vaga.descricao %}
+    <section class="pt-block"><h2 class="pt-h3">Sobre a vaga</h2><div class="rich-content pt-prose">{{ vaga.descricao|rich }}</div></section>
+    {% endif %}
+    {% if vaga.requisitos %}
+    <section class="pt-block"><h2 class="pt-h3">Responsabilidades</h2><div class="rich-content pt-prose">{{ vaga.requisitos|rich }}</div></section>
+    {% endif %}
+    {% if vaga.habilidades %}
+    <section class="pt-block"><h2 class="pt-h3">O que buscamos</h2><div class="rich-content pt-prose">{{ vaga.habilidades|rich }}</div></section>
+    {% endif %}
+    {% if beneficios %}
+    <section class="pt-block">
+      <h2 class="pt-h3">Benefícios</h2>
+      <ul class="pt-tags">{% for bene in beneficios %}{% if bene.strip() %}<li>{{ bene.strip() }}</li>{% endif %}{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </article>
 
-            <hr class="border-slate-100 dark:border-slate-700/50 mb-6 transition-colors">
-
-            <section class="prose prose-slate dark:prose-invert max-w-none">
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3 font-sans transition-colors">Descrição
-                    da Vaga</h3>
-                <p class="whitespace-pre-line text-slate-700 dark:text-slate-300 mb-6 font-sans transition-colors">{{
-                    vaga.descricao }}</p>
-
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3 font-sans transition-colors">
-                    Responsabilidades</h3>
-                <p class="whitespace-pre-line text-slate-700 dark:text-slate-300 mb-6 font-sans transition-colors">{{
-                    vaga.requisitos }}</p>
-
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3 font-sans transition-colors">
-                    Habilidades Desejadas</h3>
-                <p class="whitespace-pre-line text-slate-700 dark:text-slate-300 mb-6 font-sans transition-colors">{{
-                    vaga.habilidades }}</p>
-
-                {% if beneficios %}
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3 font-sans transition-colors">Benefícios
-                </h3>
-                <ul class="list-disc pl-5 space-y-1 font-sans text-slate-700 dark:text-slate-300 transition-colors">
-                    {% for bene in beneficios %}
-                    {% if bene.strip() %}
-                    <li>{{ bene.strip() }}</li>
-                    {% endif %}
-                    {% endfor %}
-                </ul>
-                {% endif %}
-            </section>
-        </div>
+  <aside class="pt-apply" id="candidatura" aria-labelledby="candTitulo">
+    {% if enviada %}
+    <div class="pt-card pt-done" role="status">
+      <span class="pt-done__icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+      <h2 class="pt-h3" id="candTitulo">Candidatura enviada</h2>
+      <p>Recebemos seu currículo para <b>{{ vaga.titulo }}</b>{% if nome_org %} na {{ nome_org }}{% endif %}. Se o seu perfil avançar, a equipe entra em contato pelo e-mail ou telefone informados.</p>
+      {% if empresa %}<a href="{{ url_for('public.pagina_carreira', slug=empresa.slug) }}" class="pt-btn pt-btn--ghost">Ver outras vagas</a>{% endif %}
     </div>
+    {% else %}
+    <div class="pt-card">
+      <h2 class="pt-h3" id="candTitulo">Candidatar-se</h2>
+      <p class="pt-muted">Leva cerca de 2 minutos. Tenha seu currículo em PDF.</p>
 
-    <!-- Application Form Sidebar -->
-    <div class="lg:col-span-1">
-        <div
-            class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700 p-6 sticky top-24 transition-colors">
-            <h2
-                class="text-2xl font-bold text-slate-900 dark:text-white mb-6 bg-gradient-to-r from-brand-600 to-brand-500 bg-clip-text text-transparent">
-                Candidate-se Agora
-            </h2>
+      {% for categoria, msg in flashes %}
+      <div class="pt-alert pt-alert--{{ 'err' if categoria == 'error' else 'warn' }}" role="alert">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>{{ msg }}</span>
+      </div>
+      {% endfor %}
 
-            <form action="{{ url_for('public.vaga_apply', id=vaga.id) }}" method="POST" enctype="multipart/form-data"
-                class="space-y-4" id="candidatura-form">
+      <form action="{{ url_for('public.vaga_apply', id=vaga.id) }}" method="POST" enctype="multipart/form-data" class="pt-form" id="candForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" id="vaga_id" value="{{ vaga.id }}">
-
-                <div>
-                    <label for="cpf"
-                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Seu
-                        CPF</label>
-                    <input type="text" id="cpf" name="cpf" required placeholder="000.000.000-00" maxlength="14"
-                        oninput="maskCpf(this)"
-                        class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 transition-colors">Se você já tiver
-                        cadastro para esta vaga, atualizaremos seus
-                        dados.</p>
-                </div>
-
-                <div>
-                    <label for="nome"
-                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Nome
-                        Completo</label>
-                    <input type="text" id="nome" name="nome" required
-                        class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
-                </div>
-
-                <div>
-                    <label for="telefone"
-                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Telefone</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <img src="https://flagcdn.com/w20/br.png" alt="Brasil"
-                                class="w-6 h-auto rounded-sm border border-slate-200">
-                        </div>
-                        <input type="tel" id="telefone_visual" required placeholder="(00) 00000-0000" maxlength="15"
-                            oninput="maskPhone(this)"
-                            class="w-full pl-12 pr-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
-                        <input type="hidden" id="telefone" name="telefone">
-                    </div>
-                </div>
-
-                <div>
-                    <label for="email"
-                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">E-mail</label>
-                    <input type="email" id="email" name="email" required
-                        class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
-                </div>
-
-                <div>
-                    <label for="curriculo"
-                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Anexar
-                        Currículo
-                        (PDF)</label>
-                    <div
-                        class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 dark:border-slate-600 hover:border-brand-500 dark:hover:border-brand-500 border-dashed rounded-lg transition-colors bg-slate-50 dark:bg-slate-900/50 relative group cursor-pointer">
-                        <div class="space-y-1 text-center">
-                            <i
-                                class="fa-solid fa-file-pdf text-3xl text-slate-400 dark:text-slate-500 group-hover:text-brand-500 transition-colors mb-2"></i>
-                            <div
-                                class="flex text-sm text-slate-600 dark:text-slate-400 justify-center transition-colors">
-                                <span
-                                    class="relative cursor-pointer bg-transparent rounded-md font-medium text-brand-600 hover:text-brand-500 focus-within:outline-none">
-                                    <span id="file-name">Selecione um arquivo</span>
-                                    <input id="curriculo" name="curriculo" type="file" accept=".pdf"
-                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                </span>
-                            </div>
-                            <p class="text-xs text-slate-500" id="curriculo-help">PDF até 10MB</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex items-start gap-2">
-                    <input type="checkbox" id="aceito_termos" name="aceito_termos" required
-                        class="mt-1 h-4 w-4 text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600 rounded">
-                    <label for="aceito_termos" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        Li e aceito a
-                        <a href="{{ url_for('public.privacidade') }}" target="_blank" class="text-brand-600 hover:text-brand-700 underline font-medium">
-                            Política de Privacidade
-                        </a>
-                        , incluindo a avaliação automatizada do meu currículo por inteligência artificial.
-                    </label>
-                </div>
-
-                <button type="submit" id="btn-submit" disabled
-                    class="w-full font-bold py-3 px-4 rounded-lg shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 text-center block bg-slate-300 dark:bg-slate-600 text-white cursor-not-allowed">
-                    Enviar Candidatura
-                </button>
-            </form>
+        <div class="pt-field">
+          <label for="nome">Nome completo</label>
+          <input type="text" id="nome" name="nome" required autocomplete="name" maxlength="120" />
         </div>
+        <div class="pt-field">
+          <label for="email">E-mail</label>
+          <input type="email" id="email" name="email" required autocomplete="email" maxlength="254" placeholder="voce@email.com" />
+        </div>
+        <div class="pt-field">
+          <label for="telefone_visual">Telefone (WhatsApp)</label>
+          <div class="pt-phone">
+            <span aria-hidden="true">+55</span>
+            <input type="tel" id="telefone_visual" required autocomplete="tel-national" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" data-mask="phone" />
+          </div>
+          <input type="hidden" id="telefone" name="telefone" />
+        </div>
+        <div class="pt-field">
+          <label for="cpf">CPF</label>
+          <input type="text" id="cpf" name="cpf" required inputmode="numeric" placeholder="000.000.000-00" maxlength="14" pattern="\d{3}\.\d{3}\.\d{3}-\d{2}" data-mask="cpf" aria-describedby="cpfHelp" />
+          <small id="cpfHelp">Usado só para evitar candidaturas repetidas.</small>
+        </div>
+
+        <div class="pt-field">
+          <span class="pt-label" id="cvLabel">Currículo</span>
+          <label class="pt-drop" for="curriculo" data-drop>
+            <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>
+            <span class="pt-drop__txt" data-drop-txt><b>Escolher arquivo</b> ou arraste aqui</span>
+            <small data-drop-hint>PDF, até 10 MB</small>
+          </label>
+          <input id="curriculo" name="curriculo" type="file" accept="application/pdf,.pdf" required class="pt-file" aria-labelledby="cvLabel" />
+        </div>
+
+        <label class="pt-check">
+          <input type="checkbox" id="aceito_termos" name="aceito_termos" required />
+          <span>Li e aceito a <a href="{{ url_for('public.privacidade') }}" target="_blank" rel="noopener">Política de Privacidade</a>, incluindo a análise do meu currículo por inteligência artificial.</span>
+        </label>
+
+        <button type="submit" class="pt-btn pt-btn--full" id="candSubmit"><span>Enviar candidatura</span></button>
+      </form>
     </div>
+    {% endif %}
+  </aside>
 </div>
 
-<script>
-    // File upload visual feedback
-    document.getElementById('curriculo').addEventListener('change', function (e) {
-        var fileName = e.target.files[0] ? e.target.files[0].name : 'Selecione um arquivo';
-        document.getElementById('file-name').textContent = fileName;
-    });
-
-    // CPF Mask
-    function maskCpf(input) {
-        let value = input.value.replace(/\D/g, "");
-        if (value.length > 11) value = value.slice(0, 11);
-        value = value.replace(/(\d{3})(\d)/, "$1.$2");
-        value = value.replace(/(\d{3})(\d)/, "$1.$2");
-        value = value.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-        input.value = value;
-    }
-
-    // Phone Mask
-    function maskPhone(input) {
-        let value = input.value.replace(/\D/g, "");
-        if (value.length > 11) value = value.slice(0, 11);
-        value = value.replace(/^(\d{2})(\d)/g, "($1) $2");
-        value = value.replace(/(\d)(\d{4})$/, "$1-$2");
-        input.value = value;
-    }
-
-    function checkFormValidity() {
-        var nome = document.getElementById('nome').value.trim();
-        var cpf = document.getElementById('cpf').value.replace(/\D/g, "");
-        var telefone = document.getElementById('telefone_visual').value.replace(/\D/g, "");
-        var email = document.getElementById('email').value.trim();
-        var curriculo = document.getElementById('curriculo').files.length > 0;
-        var aceitoTermos = document.getElementById('aceito_termos').checked;
-
-        var btn = document.getElementById('btn-submit');
-        var valid = nome && cpf.length === 11 && telefone.length >= 10 && email && curriculo && aceitoTermos;
-
-        if (valid) {
-            btn.disabled = false;
-            btn.className = 'w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 text-center block';
-        } else {
-            btn.disabled = true;
-            btn.className = 'w-full bg-slate-300 dark:bg-slate-600 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 mt-4 text-center block cursor-not-allowed';
-        }
-    }
-
-    document.querySelectorAll('#nome, #cpf, #telefone_visual, #email, #curriculo, #aceito_termos').forEach(function (el) {
-        el.addEventListener('input', checkFormValidity);
-        el.addEventListener('change', checkFormValidity);
-    });
-
-    checkFormValidity();
-
-    document.querySelector('form').addEventListener('submit', function (e) {
-        var visualInput = document.getElementById('telefone_visual');
-        var hiddenInput = document.getElementById('telefone');
-
-        var cleanPhone = visualInput.value.replace(/\D/g, "");
-        if (cleanPhone) {
-            hiddenInput.value = "+55" + cleanPhone;
-        }
-
-        var cpfInput = document.getElementById('cpf');
-        var cleanCpf = cpfInput.value.replace(/\D/g, "");
-
-        if (cleanCpf.length !== 11) {
-            e.preventDefault();
-            alert("O CPF deve conter 11 dígitos.");
-        }
-    });
-</script>
+{% if not enviada %}
+<div class="pt-mobile-cta" data-mobile-cta><a href="#candidatura" class="pt-btn pt-btn--full">Candidatar-se</a></div>
+{% endif %}
 {% endblock %}

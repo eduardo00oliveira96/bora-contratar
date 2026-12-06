@@ -1,0 +1,77 @@
+{% extends "admissao/_base.html" %}
+
+{% macro campo(c) %}
+{% set cid = c.id %}{% set erro = erros.get(cid) %}{% set doc = docs.get(cid) %}
+<div class="pt-field{% if erro %} adm-invalido{% endif %}">
+  {% if c.tipo == 'anexo' %}
+  <span class="pt-label" id="l_{{ cid }}">{{ c.rotulo }}{% if c.obrigatorio %} <abbr title="obrigatório">*</abbr>{% endif %}{% if c.sensivel %} <span class="adm-badge">dado sensível</span>{% endif %}</span>
+  {% else %}
+  <label for="c_{{ cid }}">{{ c.rotulo }}{% if c.obrigatorio %} <abbr title="obrigatório">*</abbr>{% endif %}{% if c.sensivel %} <span class="adm-badge">dado sensível</span>{% endif %}</label>
+  {% endif %}
+
+  {% if c.tipo == 'texto_longo' %}
+  <textarea id="c_{{ cid }}" name="c_{{ cid }}" rows="4" maxlength="2000">{{ valores.get(cid, '') }}</textarea>
+  {% elif c.tipo == 'selecao' %}
+  <select id="c_{{ cid }}" name="c_{{ cid }}">
+    <option value="">Selecione...</option>
+    {% for o in c.opcoes %}<option value="{{ o }}" {% if valores.get(cid) == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+  </select>
+  {% elif c.tipo == 'data' %}
+  <input type="date" id="c_{{ cid }}" name="c_{{ cid }}" value="{{ valores.get(cid, '') }}" />
+  {% elif c.tipo == 'cpf' %}
+  <input type="text" id="c_{{ cid }}" name="c_{{ cid }}" value="{{ valores.get(cid, '') }}" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-mask="cpf" />
+  {% elif c.tipo == 'telefone' %}
+  <input type="tel" id="c_{{ cid }}" name="c_{{ cid }}" value="{{ valores.get(cid, '') }}" inputmode="numeric" maxlength="15" placeholder="(00) 00000-0000" data-mask="phone" />
+  {% elif c.tipo == 'email' %}
+  <input type="email" id="c_{{ cid }}" name="c_{{ cid }}" value="{{ valores.get(cid, '') }}" maxlength="254" />
+  {% elif c.tipo == 'numero' %}
+  <input type="text" id="c_{{ cid }}" name="c_{{ cid }}" value="{{ valores.get(cid, '') }}" inputmode="decimal" maxlength="22" />
+  {% elif c.tipo == 'anexo' %}
+  {% if doc %}
+  <p class="adm-doc adm-doc--{{ doc.status }}">
+    {% if doc.status == 'aprovado' %}<i class="fa-solid fa-circle-check" aria-hidden="true"></i> Documento aprovado.
+    {% elif doc.status == 'rejeitado' %}<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Documento rejeitado{% if doc.motivo %}: {{ doc.motivo }}{% endif %}. Envie outro.
+    {% else %}<i class="fa-solid fa-paperclip" aria-hidden="true"></i> Documento enviado, aguardando análise. Para trocar, escolha outro arquivo.{% endif %}
+  </p>
+  {% endif %}
+  {% if not doc or doc.status != 'aprovado' %}
+  <input type="file" id="a_{{ cid }}" name="a_{{ cid }}" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" aria-labelledby="l_{{ cid }}" />
+  <small>PDF, JPG ou PNG, até 5 MB.</small>
+  {% endif %}
+  {% else %}
+  <input type="text" id="c_{{ cid }}" name="c_{{ cid }}" value="{{ valores.get(cid, '') }}" maxlength="300" />
+  {% endif %}
+
+  {% if c.ajuda %}<small>{{ c.ajuda }}</small>{% endif %}
+  {% if erro %}<small class="adm-erro" role="alert">{{ erro }}</small>{% endif %}
+</div>
+{% endmacro %}
+
+{% block conteudo %}
+<div class="pt-card adm-card">
+  <h1>Olá{% if candidato.nome %}, {{ candidato.nome.split()[0] }}{% endif %}! Vamos concluir sua admissão</h1>
+  <p class="adm-sub">{% if candidato.vaga_titulo %}Vaga: <b>{{ candidato.vaga_titulo }}</b>. {% endif %}Preencha os dados e envie os documentos até <b>{{ adm.expira_em[8:10] }}/{{ adm.expira_em[5:7] }}/{{ adm.expira_em[:4] }}</b>. Você pode salvar o rascunho e voltar depois pelo mesmo link.</p>
+  {% if adm.status == 'revisao_solicitada' %}
+  <div class="pt-alert pt-alert--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>O RH pediu ajustes.{% if adm.observacao_rh %} <b>Recado:</b> {{ adm.observacao_rh }}{% endif %} Veja os documentos rejeitados e envie novamente.</span></div>
+  {% endif %}
+
+  {% include "admissao/_aviso.html" %}
+
+  <form method="POST" enctype="multipart/form-data" class="pt-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    {% for c in adm.campos %}{{ campo(c) }}{% endfor %}
+
+    {% if adm.aviso_versao != aviso_versao %}
+    <label class="pt-check">
+      <input type="checkbox" name="ciente" required />
+      <span>Li o aviso de privacidade acima e estou ciente de como meus dados serão tratados.</span>
+    </label>
+    {% endif %}
+
+    <div class="adm-acoes">
+      <button type="submit" name="acao" value="salvar" class="pt-btn pt-btn--ghost"><span>Salvar rascunho</span></button>
+      <button type="submit" name="acao" value="enviar" class="pt-btn" onclick="return confirm('Enviar ao RH? Depois de enviado você não poderá editar, a menos que o RH peça ajustes.');"><span>Enviar ao RH</span></button>
+    </div>
+  </form>
+</div>
+{% endblock %}

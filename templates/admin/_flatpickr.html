@@ -1,0 +1,29 @@
+{#- Seletor de data e hora (flatpickr): só as telas do admin usam; as páginas públicas não carregam. -#}
+<!-- Flatpickr (Date & Time Picker) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css" id="flatpickr-dark-theme" disabled>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
+<script>
+(function() {
+  var darkCss = document.getElementById('flatpickr-dark-theme');
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function toggleDarkTheme(e) {
+    if (darkCss) darkCss.disabled = !e.matches;
+  }
+  toggleDarkTheme(mq);
+  mq.addEventListener('change', toggleDarkTheme);
+
+  document.addEventListener('DOMContentLoaded', function() {
+    flatpickr('input[type="datetime-local"]', {
+      enableTime: true,
+      time_24hr: true,
+      dateFormat: 'Y-m-d H:i',
+      locale: 'pt',
+      defaultHour: 9,
+      defaultMinute: 0
+    });
+  });
+})();
+</script>

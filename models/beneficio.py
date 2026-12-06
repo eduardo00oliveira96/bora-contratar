@@ -1,40 +1,22 @@
-from database.conexao_supabase import get_supabase_client, get_tenant_id
+from database.conexao_supabase import select_tenant, update_tenant, delete_tenant, get_tenant_id, supabase_insert
 
 def listar_beneficios():
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return []
-    client = get_supabase_client()
-    result = client.table("beneficios").select("*").eq("tenant_id", tenant_id).order("nome", desc=False).execute()
-    return result.data if result.data else []
+    return select_tenant("beneficios", order_by="nome", ascending=True)
 
 def get_beneficio_by_id(beneficio_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return None
-    client = get_supabase_client()
-    result = client.table("beneficios").select("*").eq("id", beneficio_id).eq("tenant_id", tenant_id).limit(1).execute()
-    return result.data[0] if result.data else None
+    linhas = select_tenant("beneficios", filters={"id": beneficio_id}, limit=1)
+    return linhas[0] if linhas else None
 
 def criar_beneficio(nome):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return None
-    client = get_supabase_client()
     payload = {"tenant_id": tenant_id, "nome": nome}
-    result = client.table("beneficios").insert(payload).execute()
+    result = supabase_insert("beneficios", payload)
     return result.data[0] if result.data else None
 
 def atualizar_beneficio(beneficio_id, nome):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("beneficios").update({"nome": nome}).eq("id", beneficio_id).eq("tenant_id", tenant_id).execute()
+    update_tenant("beneficios", {"nome": nome}, filters={"id": beneficio_id})
 
 def excluir_beneficio(beneficio_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("beneficios").delete().eq("id", beneficio_id).eq("tenant_id", tenant_id).execute()
+    delete_tenant("beneficios", filters={"id": beneficio_id})

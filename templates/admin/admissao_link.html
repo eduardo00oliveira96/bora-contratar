@@ -1,0 +1,31 @@
+{% extends "admin_base.html" %}
+{% block title %}Link da admissão | Bora Contratar{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 transition-colors">
+    <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white mb-1">Link da admissão de {{ candidato.nome or 'candidato' }}</h1>
+    <p class="text-slate-500 dark:text-slate-400 mb-6">
+        {% if enviado %}Enviamos este link para o e-mail do candidato.{% else %}O candidato não tem e-mail cadastrado: envie o link por outro canal.{% endif %}
+        Válido até <b>{{ adm.expira_em[8:10] }}/{{ adm.expira_em[5:7] }}/{{ adm.expira_em[:4] }}</b>.
+    </p>
+
+    <label for="link" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Link (aparece só agora)</label>
+    <div class="flex gap-2">
+        <input id="link" type="text" readonly value="{{ link }}"
+            class="flex-1 px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white">
+        <button type="button" id="copiar" class="px-4 py-2 text-sm font-medium rounded-lg bg-brand-600 hover:bg-brand-700 text-white">Copiar</button>
+    </div>
+    <p class="text-xs text-slate-400 mt-2">Por segurança não guardamos o link, só um código de verificação. Se perder o link, gere outro na tela da admissão.</p>
+
+    <div class="mt-8">
+        <a href="{{ url_for('admissao.detalhe', id=adm.id) }}" class="text-brand-600 hover:text-brand-700 font-medium">Ir para a admissão <i class="fa-solid fa-arrow-right ml-1"></i></a>
+    </div>
+</div>
+<script>
+document.getElementById('copiar').addEventListener('click', function () {
+  var i = document.getElementById('link'); i.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.resolve(document.execCommand('copy')))
+    .then(function () { document.getElementById('copiar').textContent = 'Copiado!'; });
+});
+</script>
+{% endblock %}

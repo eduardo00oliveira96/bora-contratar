@@ -1,0 +1,15 @@
+<details class="adm-aviso">
+  <summary>Aviso de privacidade (LGPD) — leia antes de enviar</summary>
+  <div>
+    <p><b>Quem trata seus dados:</b> {{ empresa.nome if empresa else 'a empresa contratante' }}, por meio da plataforma Bora Contratar, que atua como operadora.</p>
+    <p><b>Para quê:</b> realizar sua admissão como empregado(a): cadastro, documentação trabalhista e obrigações legais do contrato de trabalho.</p>
+    <p><b>Quais dados pedimos nesta etapa:</b></p>
+    <ul>
+      {% for c in adm.campos %}<li>{{ c.rotulo }}{% if c.sensivel %} <span class="adm-badge">dado sensível</span>{% endif %}</li>{% endfor %}
+    </ul>
+    <p><b>Base legal:</b> execução de contrato (procedimentos preliminares) e cumprimento de obrigação legal ou regulatória do empregador (LGPD, art. 7º, II e V; para dados sensíveis, art. 11, II, "a").</p>
+    <p><b>Quem acessa:</b> apenas a equipe de RH autorizada da empresa. Cada acesso aos documentos é registrado.</p>
+    <p><b>Por quanto tempo:</b> pelo prazo exigido pela legislação trabalhista se a admissão for concluída. Se não for concluída, seus dados e arquivos são apagados até {{ retencao_dias }} dias depois do fim do prazo deste link.</p>
+    <p><b>Seus direitos:</b> acessar, corrigir ou pedir a exclusão dos seus dados, entre outros (art. 18). Fale com o RH da empresa.</p>
+  </div>
+</details>

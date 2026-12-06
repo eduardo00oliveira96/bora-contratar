@@ -1,0 +1,79 @@
+/* Login: mesma linguagem da landing (tokens .lp em landing.css). */
+.lg { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+
+/* ---------- Lado do formulário ---------- */
+.lg-side { display: flex; flex-direction: column; padding: 2rem clamp(1.5rem, 5vw, 4.5rem); }
+.lg-form-wrap { width: 100%; max-width: 400px; margin: auto 0; padding: 3rem 0; display: grid; gap: 1.1rem; }
+.lg-title { margin: 0; font-size: clamp(2rem, 3.2vw, 2.7rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; text-wrap: balance; }
+.lg-sub { margin: 0 0 .6rem; color: var(--ink-soft); font-size: 1.05rem; }
+.lg-form { display: grid; gap: 1.1rem; margin-top: .4rem; }
+.lg-field .lp-label { margin-bottom: .45rem; }
+.lg-field .lp-input { padding: .9rem 1rem; }
+.lg-pass { position: relative; }
+.lg-pass .lp-input { padding-right: 3rem; }
+.lg-eye {
+  position: absolute; right: .35rem; top: 50%; transform: translateY(-50%);
+  width: 2.4rem; height: 2.4rem; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 8px; color: var(--ink-faint); cursor: pointer;
+  transition: color .16s var(--ease), background-color .16s var(--ease);
+}
+.lg-eye:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
+.lg-caps { margin: .45rem 0 0; font-size: .8rem; color: var(--mid); }
+.lg-caps i { font-size: .7rem; margin-right: .3rem; }
+
+.lg-submit { position: relative; overflow: hidden; width: 100%; padding: 1rem; font-size: 1.02rem; margin-top: .3rem; }
+.lg-submit__bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent-ink); opacity: .35; transform: scaleX(0); transform-origin: left; }
+.lg-submit.is-busy { cursor: progress; }
+.lg-submit.is-busy .lg-submit__bar { animation: lgBar 1.6s var(--ease) infinite; }
+@keyframes lgBar { 0% { transform: scaleX(0); transform-origin: left; } 50% { transform: scaleX(1); transform-origin: left; } 50.1% { transform-origin: right; } 100% { transform: scaleX(0); transform-origin: right; } }
+
+.lg-foot { margin: .4rem 0 0; font-size: .9rem; color: var(--ink-soft); }
+.lg-foot a { color: var(--accent-hi); text-decoration: underline; text-underline-offset: 3px; }
+.lg-copy { margin: 0; font-size: .72rem; color: var(--ink-faint); }
+.lp-msg { margin-bottom: 0; font-size: .92rem; }
+.lp-msg--warn { color: var(--mid); background: rgba(245, 184, 61, .08); border: 1px solid rgba(245, 184, 61, .3); }
+
+/* ---------- Palco: prévia viva do painel ---------- */
+.lg-stage {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: grid; place-items: center; padding: 3rem;
+  background: var(--surface); border-left: 1px solid var(--line);
+}
+.lg-stage__atmo {
+  position: absolute; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(35% 40% at 55% 42%, rgba(242, 107, 29, .17), transparent 70%),
+    radial-gradient(30% 30% at 75% 80%, rgba(61, 220, 151, .06), transparent 70%),
+    linear-gradient(rgba(222, 230, 245, .035) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(222, 230, 245, .035) 1px, transparent 1px) 0 0 / 48px 48px;
+}
+.lg-preview {
+  width: min(560px, 100%);
+  background: var(--canvas); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--e3);
+  will-change: transform;
+}
+.lg-preview__head { padding: .9rem 1.1rem .2rem; }
+.lg-preview__head #lgRead { color: var(--ink); font-weight: 600; }
+.lg-board { padding: .8rem 1rem 1.2rem; min-height: 190px; }
+.lg-float {
+  position: absolute; display: flex; align-items: center; gap: .7rem;
+  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: var(--e3);
+  padding: .8rem 1rem; font-size: .82rem; color: var(--ink-soft); will-change: transform;
+}
+.lg-float b { display: block; color: var(--ink); font-size: .95rem; }
+.lg-float small { font-size: .7rem; }
+.lg-float--card { left: 8%; bottom: 18%; }
+.lg-float--mail { right: 7%; top: 16%; }
+.lg-float--mail i { color: var(--good); }
+.lg-stage__cap { position: absolute; bottom: 1.2rem; left: 0; right: 0; margin: 0; text-align: center; font-size: .68rem; color: var(--ink-faint); }
+
+/* Entrada: o formulário sobe, o palco acende (JS adiciona .is-in) */
+.lg.js .lg-in { opacity: 0; transform: translateY(10px); }
+
+@media (max-width: 960px) {
+  .lg { grid-template-columns: 1fr; }
+  .lg-stage { display: none; }
+  .lg-form-wrap { margin: auto; }
+  .lg-side { min-height: 100svh; background: radial-gradient(70% 40% at 80% 0%, rgba(242, 107, 29, .14), transparent 70%); }
+  .lg-copy { text-align: center; }
+}

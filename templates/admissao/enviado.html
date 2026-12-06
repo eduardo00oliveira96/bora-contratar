@@ -1,0 +1,8 @@
+{% extends "admissao/_base.html" %}
+{% block conteudo %}
+<div class="pt-card adm-card adm-centro">
+  <i class="fa-solid fa-circle-check adm-icone adm-icone--ok" aria-hidden="true"></i>
+  <h1>Recebemos seus documentos{% if candidato.nome %}, {{ candidato.nome.split()[0] }}{% endif %}</h1>
+  <p>O RH da {{ empresa.nome if empresa else 'empresa' }} vai analisar o que você enviou. Se algo precisar ser corrigido, você receberá um novo contato. Já pode fechar esta página.</p>
+</div>
+{% endblock %}

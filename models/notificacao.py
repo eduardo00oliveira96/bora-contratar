@@ -1,231 +1,162 @@
-import threading
 import logging
-from database.conexao_supabase import get_supabase_client, get_tenant_id
-from flask import url_for
+import time
+from database.conexao_supabase import select_tenant, update_tenant, get_tenant_id, supabase_select, supabase_insert
+from flask import url_for, session
 from services.email_service import enviar_email, montar_corpo_email
 
 logger = logging.getLogger(__name__)
 
 
-def criar_notificacao(usuario_id, vaga_id, tipo, titulo, mensagem=None):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return None
-    client = get_supabase_client()
-    payload = {
-        "tenant_id": tenant_id,
-        "usuario_id": usuario_id,
-        "vaga_id": vaga_id,
-        "tipo": tipo,
-        "titulo": titulo,
-        "mensagem": mensagem,
-    }
-    result = client.table("notificacoes").insert(payload).execute()
-    return result.data[0] if result.data else None
-
-
 def listar_notificacoes(usuario_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return []
-    client = get_supabase_client()
-    result = client.table("notificacoes") \
-        .select("*") \
-        .eq("tenant_id", tenant_id) \
-        .eq("usuario_id", usuario_id) \
-        .order("created_at", desc=True) \
-        .limit(50) \
-        .execute()
-    return result.data or []
+    return select_tenant(
+        "notificacoes",
+        filters={"usuario_id": usuario_id},
+        order_by="created_at",
+        ascending=False,
+        limit=50,
+    )
 
 
 def notificacoes_nao_lidas(usuario_id):
     tenant_id = get_tenant_id()
     if not tenant_id:
         return 0
-    client = get_supabase_client()
-    result = client.table("notificacoes") \
-        .select("id", count="exact") \
-        .eq("tenant_id", tenant_id) \
-        .eq("usuario_id", usuario_id) \
-        .eq("lida", False) \
-        .execute()
+    result = supabase_select(
+        "notificacoes",
+        columns="id",
+        filters={"tenant_id": tenant_id, "usuario_id": usuario_id, "lida": False},
+        count="exact",
+        limit=1,  # só o total importa; evita trazer as linhas
+    )
     return result.count or 0
 
 
+_TTL_NAO_LIDAS = 60  # segundos
+
+
+def nao_lidas_em_cache(usuario_id):
+    """Contagem de não lidas guardada na sessão por até 60 s.
+
+    Sem isso, toda página do admin pagava uma ida ao banco (90 a 250 ms na nuvem)
+    só para desenhar o selo do menu.
+    """
+    agora = time.time()
+    c = session.get("_notif")
+    if c and c.get("u") == usuario_id and agora - c.get("t", 0) < _TTL_NAO_LIDAS:
+        return c["n"]
+    n = notificacoes_nao_lidas(usuario_id)
+    session["_notif"] = {"u": usuario_id, "n": n, "t": agora}
+    return n
+
+
+def invalidar_nao_lidas():
+    session.pop("_notif", None)
+
+
 def marcar_como_lida(notificacao_id):
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("notificacoes") \
-        .update({"lida": True}) \
-        .eq("id", notificacao_id) \
-        .eq("tenant_id", tenant_id) \
-        .execute()
+    update_tenant("notificacoes", {"lida": True}, filters={"id": notificacao_id})
 
 
 def marcar_todas_como_lidas(usuario_id):
+    update_tenant("notificacoes", {"lida": True}, filters={"usuario_id": usuario_id, "lida": False})
+
+
+PAPEIS_EQUIPE = ("admin", "rh", "superadmin", "gestor")
+PAPEIS_RH = ("admin", "rh", "superadmin")
+ASSUNTO = "[Bora Contratar] "
+
+
+def _avisar(usuarios, vaga_id, tipo, titulo, mensagem, link, vaga_titulo=""):
+    """Grava uma notificação por pessoa numa só ida ao banco e enfileira os e-mails."""
+    tenant_id = get_tenant_id()
+    if not tenant_id or not usuarios:
+        return
+    try:
+        supabase_insert("notificacoes", [
+            {"tenant_id": tenant_id, "usuario_id": u["id"], "vaga_id": vaga_id,
+             "tipo": tipo, "titulo": titulo, "mensagem": mensagem}
+            for u in usuarios
+        ])
+    except Exception:
+        # O aviso é secundário: a ação que o gerou (reprovar, agendar...) não pode falhar por causa dele
+        logger.exception("Falha ao gravar notificações (%s)", tipo)
+    corpo = montar_corpo_email(titulo, mensagem or "", vaga_titulo, link)
+    for u in usuarios:
+        if u.get("email"):
+            enviar_email(u["email"], ASSUNTO + titulo, corpo)
+
+
+def _equipe(papeis):
+    from models.usuario import listar_usuarios_do_tenant
     tenant_id = get_tenant_id()
     if not tenant_id:
-        return
-    client = get_supabase_client()
-    client.table("notificacoes") \
-        .update({"lida": True}) \
-        .eq("tenant_id", tenant_id) \
-        .eq("usuario_id", usuario_id) \
-        .eq("lida", False) \
-        .execute()
+        return []
+    return [u for u in listar_usuarios_do_tenant(tenant_id) if u.get("papel") in papeis and u.get("ativo", True)]
 
 
-def _notificar_com_email(usuario, vaga_id, tipo, titulo, mensagem):
-    criar_notificacao(usuario["id"], vaga_id, tipo, titulo, mensagem)
-    if usuario.get("email"):
-        link = url_for("solicitacao.detalhes", id=vaga_id, _external=True)
-        corpo = montar_corpo_email(titulo, mensagem or "", "", link)
-        enviar_email(usuario["email"], f"[Bora Contratar] {titulo}", corpo)
+def _link_solicitacao(vaga_id):
+    return url_for("solicitacao.detalhes", id=vaga_id, _external=True)
+
+
+def _link_candidatura(candidatura_id):
+    return url_for("entrevista.candidato_progresso", id=candidatura_id, _external=True)
+
+
+def _data_legivel(valor):
+    valor = (valor or "")[:16]
+    return valor.replace("T", " às ")
 
 
 def notificar_gestor(vaga, tipo, titulo, mensagem=None):
     from models.usuario import buscar_usuario_por_id
 
     gestor_id = vaga.get("criado_por")
-    if not gestor_id:
-        return
-
-    gestor = buscar_usuario_por_id(gestor_id)
-    if not gestor:
-        return
-
-    _notificar_com_email(gestor, vaga.get("id"), tipo, titulo, mensagem)
+    gestor = buscar_usuario_por_id(gestor_id) if gestor_id else None
+    if gestor:
+        _avisar([gestor], vaga.get("id"), tipo, titulo, mensagem, _link_solicitacao(vaga.get("id")))
 
 
 def notificar_rh(vaga, tipo, titulo, mensagem=None):
-    from models.usuario import listar_usuarios_do_tenant
-
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-
-    usuarios = listar_usuarios_do_tenant(tenant_id)
-    for u in usuarios:
-        if u.get("papel") in ("admin", "rh", "superadmin") and u.get("id") != vaga.get("criado_por"):
-            _notificar_com_email(u, vaga.get("id"), tipo, titulo, mensagem)
+    destinos = [u for u in _equipe(PAPEIS_RH) if u.get("id") != vaga.get("criado_por")]
+    _avisar(destinos, vaga.get("id"), tipo, titulo, mensagem, _link_solicitacao(vaga.get("id")))
 
 
 def notificar_aprovadores(vaga, tipo, titulo, mensagem=None):
     from models.solicitacao import get_aprovadores_da_solicitacao
 
-    aprovacoes = get_aprovadores_da_solicitacao(vaga.get("id"))
-    for aprovacao in aprovacoes:
-        usuario_data = aprovacao.get("usuarios") or {}
-        user_id = aprovacao.get("usuario_id")
-        if not user_id:
-            continue
-        criar_notificacao(user_id, vaga.get("id"), tipo, titulo, mensagem)
-        if usuario_data.get("email"):
-            link = url_for("solicitacao.detalhes", id=vaga.get("id"), _external=True)
-            corpo = montar_corpo_email(titulo, mensagem or "", vaga.get("titulo", ""), link)
-            enviar_email(usuario_data["email"], f"[Bora Contratar] {titulo}", corpo)
+    destinos = []
+    for aprovacao in get_aprovadores_da_solicitacao(vaga.get("id")):
+        if aprovacao.get("usuario_id"):
+            dados = aprovacao.get("usuarios") or {}
+            destinos.append({"id": aprovacao["usuario_id"], "email": dados.get("email")})
+    _avisar(destinos, vaga.get("id"), tipo, titulo, mensagem, _link_solicitacao(vaga.get("id")), vaga.get("titulo", ""))
+
+
+def _avisar_equipe_candidatura(vaga, candidatura_id, tipo, titulo, mensagem):
+    _avisar(_equipe(PAPEIS_EQUIPE), vaga.get("id"), tipo, titulo, mensagem,
+            _link_candidatura(candidatura_id), vaga.get("titulo", ""))
 
 
 def notificar_entrevista_agendada(vaga, candidato_nome, entrevista_id, agendado_para, candidatura_id):
-    from models.usuario import listar_usuarios_do_tenant
-
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-
-    data_str = agendado_para[:16] if agendado_para and len(agendado_para) > 16 else (agendado_para or "")
-    titulo = "Entrevista agendada"
-    mensagem = f"{candidato_nome} — {data_str.replace('T', ' às ')}"
-
-    usuarios = listar_usuarios_do_tenant(tenant_id)
-    for u in usuarios:
-        if u.get("papel") in ("admin", "rh", "superadmin", "gestor"):
-            link = url_for("entrevista.candidato_progresso", id=candidatura_id, _external=True)
-            criar_notificacao(u["id"], vaga.get("id"), "entrevista_agendada", titulo, mensagem)
-            if u.get("email"):
-                corpo = montar_corpo_email(titulo, mensagem, vaga.get("titulo", ""), link)
-                enviar_email(u["email"], f"[Bora Contratar] {titulo}", corpo)
+    _avisar_equipe_candidatura(vaga, candidatura_id, "entrevista_agendada", "Entrevista agendada",
+                               f"{candidato_nome} — {_data_legivel(agendado_para)}")
 
 
 def notificar_entrevista_reagendada(vaga, candidato_nome, entrevista_id, nova_data, candidatura_id):
-    from models.usuario import listar_usuarios_do_tenant
-
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-
-    data_str = nova_data[:16] if nova_data and len(nova_data) > 16 else (nova_data or "")
-    titulo = "Entrevista reagendada"
-    mensagem = f"{candidato_nome} — nova data: {data_str.replace('T', ' às ')}"
-
-    usuarios = listar_usuarios_do_tenant(tenant_id)
-    for u in usuarios:
-        if u.get("papel") in ("admin", "rh", "superadmin", "gestor"):
-            link = url_for("entrevista.candidato_progresso", id=candidatura_id, _external=True)
-            criar_notificacao(u["id"], vaga.get("id"), "entrevista_reagendada", titulo, mensagem)
-            if u.get("email"):
-                corpo = montar_corpo_email(titulo, mensagem, vaga.get("titulo", ""), link)
-                enviar_email(u["email"], f"[Bora Contratar] {titulo}", corpo)
+    _avisar_equipe_candidatura(vaga, candidatura_id, "entrevista_reagendada", "Entrevista reagendada",
+                               f"{candidato_nome} — nova data: {_data_legivel(nova_data)}")
 
 
 def notificar_candidato_aprovado(vaga, candidato_nome, candidatura_id):
-    from models.usuario import listar_usuarios_do_tenant
-
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-
-    titulo = "Candidato aprovado nas entrevistas"
-    mensagem = f"{candidato_nome} foi aprovado em todas as etapas de entrevista"
-
-    usuarios = listar_usuarios_do_tenant(tenant_id)
-    for u in usuarios:
-        if u.get("papel") in ("admin", "rh", "superadmin", "gestor"):
-            link = url_for("entrevista.candidato_progresso", id=candidatura_id, _external=True)
-            criar_notificacao(u["id"], vaga.get("id"), "candidato_aprovado", titulo, mensagem)
-            if u.get("email"):
-                corpo = montar_corpo_email(titulo, mensagem, vaga.get("titulo", ""), link)
-                enviar_email(u["email"], f"[Bora Contratar] {titulo}", corpo)
+    _avisar_equipe_candidatura(vaga, candidatura_id, "candidato_aprovado", "Candidato aprovado nas entrevistas",
+                               f"{candidato_nome} foi aprovado em todas as etapas de entrevista")
 
 
 def notificar_candidato_reprovado(vaga, candidato_nome, candidatura_id):
-    from models.usuario import listar_usuarios_do_tenant
-
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-
-    titulo = "Candidato reprovado"
-    mensagem = f"{candidato_nome} foi reprovado em uma etapa de entrevista"
-
-    usuarios = listar_usuarios_do_tenant(tenant_id)
-    for u in usuarios:
-        if u.get("papel") in ("admin", "rh", "superadmin", "gestor"):
-            link = url_for("entrevista.candidato_progresso", id=candidatura_id, _external=True)
-            criar_notificacao(u["id"], vaga.get("id"), "candidato_reprovado", titulo, mensagem)
-            if u.get("email"):
-                corpo = montar_corpo_email(titulo, mensagem, vaga.get("titulo", ""), link)
-                enviar_email(u["email"], f"[Bora Contratar] {titulo}", corpo)
+    _avisar_equipe_candidatura(vaga, candidatura_id, "candidato_reprovado", "Candidato reprovado",
+                               f"{candidato_nome} foi reprovado em uma etapa de entrevista")
 
 
 def notificar_candidato_contratado(vaga, candidato_nome, candidatura_id):
-    from models.usuario import listar_usuarios_do_tenant
-
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return
-
-    titulo = "Candidato contratado"
-    mensagem = f"{candidato_nome} foi contratado para a vaga"
-
-    usuarios = listar_usuarios_do_tenant(tenant_id)
-    for u in usuarios:
-        if u.get("papel") in ("admin", "rh", "superadmin", "gestor"):
-            link = url_for("entrevista.candidato_progresso", id=candidatura_id, _external=True)
-            criar_notificacao(u["id"], vaga.get("id"), "candidato_contratado", titulo, mensagem)
-            if u.get("email"):
-                corpo = montar_corpo_email(titulo, mensagem, vaga.get("titulo", ""), link)
-                enviar_email(u["email"], f"[Bora Contratar] {titulo}", corpo)
+    _avisar_equipe_candidatura(vaga, candidatura_id, "candidato_contratado", "Candidato contratado",
+                               f"{candidato_nome} foi contratado para a vaga")

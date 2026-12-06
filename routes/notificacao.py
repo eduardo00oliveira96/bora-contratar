@@ -1,7 +1,7 @@
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for, g
+from flask import Blueprint, render_template, jsonify, g
 from src.decorators import login_required
 from models.notificacao import (
-    listar_notificacoes, notificacoes_nao_lidas,
+    listar_notificacoes, notificacoes_nao_lidas, invalidar_nao_lidas,
     marcar_como_lida, marcar_todas_como_lidas
 )
 
@@ -20,6 +20,7 @@ def listar():
 @login_required
 def ler(id):
     marcar_como_lida(str(id))
+    invalidar_nao_lidas()
     return jsonify({"ok": True})
 
 
@@ -28,6 +29,7 @@ def ler(id):
 def ler_todas():
     usuario = g.usuario
     marcar_todas_como_lidas(usuario.get("id"))
+    invalidar_nao_lidas()
     return jsonify({"ok": True})
 
 

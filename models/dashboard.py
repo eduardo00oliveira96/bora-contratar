@@ -1,5 +1,5 @@
-from database.conexao_supabase import get_supabase_client, get_tenant_id
-from datetime import datetime, timedelta
+from flask import g, has_request_context
+from database.conexao_supabase import get_tenant_id, supabase_select_all
 from collections import defaultdict
 
 STATUS_ORDER = ['solicitada', 'em_triagem', 'ajustes_pendentes', 'aguardando_aprovacao', 'aprovada', 'aprovada_ressalvas', 'em_recrutamento', 'publicada', 'em_entrevistas', 'concluida', 'rascunho', 'encerrada']
@@ -13,35 +13,51 @@ STATUS_LABELS = {
 }
 
 
-def _client():
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return None, None
-    return get_supabase_client(), tenant_id
+def _dados(tenant_id):
+    """Vagas e candidaturas do tenant, lidas uma única vez por requisição.
+
+    Antes, cada gráfico do dashboard baixava de novo as mesmas tabelas
+    (cerca de 8 consultas), e o limite de 1000 linhas do Supabase truncava os totais.
+    """
+    if has_request_context():
+        cache = getattr(g, "_dash_dados", None)
+        if cache and cache[0] == tenant_id:
+            return cache[1]
+    dados = {
+        "vagas": supabase_select_all(
+            "vagas", columns="id,titulo,status_vaga,user_created,created_at",
+            filters={"tenant_id": tenant_id}, order_by="created_at", ascending=False),
+        "candidaturas": supabase_select_all(
+            "candidaturas", columns="id,status,nota,created_at,vaga_id",
+            filters={"tenant_id": tenant_id}, order_by="created_at", ascending=False),
+    }
+    if has_request_context():
+        g._dash_dados = (tenant_id, dados)
+    return dados
 
 
 def get_kpis():
-    client, tenant_id = _client()
-    if not client:
+    tenant_id = get_tenant_id()
+    if not tenant_id:
         return {}
 
-    vagas = client.table('vagas').select('id,status_vaga').eq('tenant_id', tenant_id).execute()
-    vagas_data = vagas.data or []
+    vagas_data = _dados(tenant_id)['vagas']
 
     vagas_ativas = sum(1 for v in vagas_data if v.get('status_vaga') in ('publicada', 'em_recrutamento', 'em_entrevistas'))
     vagas_encerradas = sum(1 for v in vagas_data if v.get('status_vaga') == 'encerrada')
     total_vagas = len(vagas_data)
 
-    candidaturas = client.table('candidaturas').select('id,nota,status').eq('tenant_id', tenant_id).execute()
-    cand_data = candidaturas.data or []
+    cand_data = _dados(tenant_id)['candidaturas']
     total_candidatos = len(cand_data)
 
     notas = []
     for c in cand_data:
         n = c.get('nota')
         if n is not None:
-            try: notas.append(float(n))
-            except: pass
+            try:
+                notas.append(float(n))
+            except (ValueError, TypeError):
+                pass
     score_medio = round(sum(notas) / len(notas), 1) if notas else 0
     avaliacoes_ia = sum(1 for c in cand_data if c.get('nota') is not None)
 
@@ -61,16 +77,15 @@ def get_kpis():
 
 
 def get_vagas_por_status():
-    client, tenant_id = _client()
-    if not client:
+    tenant_id = get_tenant_id()
+    if not tenant_id:
         return {}
 
-    result = client.table('vagas').select('status_vaga').eq('tenant_id', tenant_id).execute()
-    data = result.data or []
+    data = _dados(tenant_id)['vagas']
 
     counts = defaultdict(int)
     for v in data:
-        counts[v.get('status_vaga', 'rascunho')] += 1
+        counts[v.get('status_vaga') or 'rascunho'] += 1
 
     labels = []
     values = []
@@ -91,12 +106,11 @@ def get_vagas_por_status():
 
 
 def get_candidatos_por_status():
-    client, tenant_id = _client()
-    if not client:
+    tenant_id = get_tenant_id()
+    if not tenant_id:
         return {}
 
-    result = client.table('candidaturas').select('status').eq('tenant_id', tenant_id).execute()
-    data = result.data or []
+    data = _dados(tenant_id)['candidaturas']
 
     counts = defaultdict(int)
     for c in data:
@@ -117,12 +131,11 @@ def get_candidatos_por_status():
 
 
 def get_notas_distribuicao():
-    client, tenant_id = _client()
-    if not client:
+    tenant_id = get_tenant_id()
+    if not tenant_id:
         return {}
 
-    result = client.table('candidaturas').select('nota').eq('tenant_id', tenant_id).execute()
-    data = result.data or []
+    data = _dados(tenant_id)['candidaturas']
 
     buckets = {'0-20': 0, '21-40': 0, '41-60': 0, '61-80': 0, '81-100': 0}
     for c in data:
@@ -140,12 +153,12 @@ def get_notas_distribuicao():
 
 
 def get_vagas_por_mes():
-    client, tenant_id = _client()
-    if not client:
+    tenant_id = get_tenant_id()
+    if not tenant_id:
         return {}
 
-    result = client.table('vagas').select('created_at').eq('tenant_id', tenant_id).order('created_at', desc=False).execute()
-    data = result.data or []
+    # _dados vem do mais novo para o mais antigo; o gráfico é cronológico
+    data = list(reversed(_dados(tenant_id)['vagas']))
 
     from dateutil import parser
     months = defaultdict(int)
@@ -154,29 +167,24 @@ def get_vagas_por_mes():
             dt = parser.isoparse(v['created_at'])
             key = dt.strftime('%b/%y')
             months[key] += 1
-        except:
+        except (KeyError, ValueError, TypeError):
             pass
 
     return {'labels': list(months.keys()), 'values': list(months.values())}
 
 
 def get_recentes():
-    client, tenant_id = _client()
-    if not client:
-        return [], [], []
+    tenant_id = get_tenant_id()
+    if not tenant_id:
+        return [], []
 
-    vagas = client.table('vagas').select('id,titulo,status_vaga,user_created,created_at').eq('tenant_id', tenant_id).order('created_at', desc=True).limit(5).execute()
-    candidaturas = client.table('candidaturas').select('id,status,nota,created_at,vaga_id').eq('tenant_id', tenant_id).order('created_at', desc=True).limit(5).execute()
-
-    vaga_ids = list(set(c.get('vaga_id') for c in candidaturas.data if c.get('vaga_id')))
-    if vaga_ids:
-        vagas_map_res = client.table('vagas').select('id,titulo').eq('tenant_id', tenant_id).in_('id', vaga_ids).execute()
-        vagas_map = {v['id']: v['titulo'] for v in vagas_map_res.data or []}
-    else:
-        vagas_map = {}
+    dados = _dados(tenant_id)
+    vagas_recentes = dados['vagas'][:5]
+    candidaturas_recentes = dados['candidaturas'][:5]
+    vagas_map = {v['id']: v['titulo'] for v in dados['vagas']}
 
     recent_cands = []
-    for c in candidaturas.data or []:
+    for c in candidaturas_recentes:
         recent_cands.append({
             'id': c['id'],
             'status': c.get('status', 'Pendente'),
@@ -185,4 +193,4 @@ def get_recentes():
             'vaga_titulo': vagas_map.get(c.get('vaga_id'), '—'),
         })
 
-    return vagas.data or [], recent_cands
+    return vagas_recentes, recent_cands

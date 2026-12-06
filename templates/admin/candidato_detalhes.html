@@ -236,6 +236,27 @@
             </form>
             {% endif %}
 
+            {% if candidato.status == 'Contratado' %}
+            {% if admissao %}
+            <a href="{{ url_for('admissao.detalhe', id=admissao.id) }}"
+                class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none transition-colors mb-3">
+                <i class="fa-solid fa-file-signature mr-2"></i> Admissão: {{ admissao_rotulos.get(admissao.status, admissao.status) }}
+            </a>
+            {% else %}
+            <form action="{{ url_for('admissao.iniciar', candidatura_id=candidato.id) }}" method="POST" class="mb-3 space-y-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="dias" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Validade do link</label>
+                <select id="dias" name="dias" class="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                    <option value="3">3 dias</option><option value="7" selected>7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option>
+                </select>
+                <button type="submit"
+                    class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none transition-colors">
+                    <i class="fa-solid fa-file-signature mr-2"></i> Iniciar admissão digital
+                </button>
+            </form>
+            {% endif %}
+            {% endif %}
+
             {% if candidato.status not in ('Contratado') %}
             <form action="{{ url_for('admin.candidato_status', id=candidato.id) }}" method="POST" class="space-y-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -243,7 +264,7 @@
                     class="w-full flex justify-center items-center py-2.5 px-4 border border-slate-300 dark:border-slate-600 rounded-lg shadow-sm text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-slate-900 hover:bg-red-50 dark:hover:bg-red-900/30 focus:outline-none transition-colors">
                     <i class="fa-solid fa-xmark mr-2"></i> Reprovar Candidato
                 </button>
-                <button type="submit" name="status" value="Banco de Talentos"
+                <button type="submit" name="status" value="Banco_Talentos"
                     class="w-full flex justify-center items-center py-2.5 px-4 border border-slate-300 dark:border-slate-600 rounded-lg shadow-sm text-sm font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none transition-colors">
                     <i class="fa-solid fa-box-archive mr-2"></i> Mover p/ Banco
                 </button>

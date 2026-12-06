@@ -14,6 +14,7 @@ O **Bora Contratar** é uma aplicação web que automatiza a avaliação de curr
 - **Avaliação com IA** — Análise de fit entre currículo e vaga usando Agno + OpenAI
 - **Interface com sidebar colapsável** — Grupos expansíveis para navegação fluida entre vagas e candidatos
 - **Fluxo de entrevistas** — Gerenciamento de etapas com `avancar_etapa()` e popup de agendamento RH→Manager
+- **WhatsApp integrado** — Botão na tela do candidato que abre modal com mensagem pré-formatada para contato via `wa.me`, com templates dinâmicos por estágio (RH, Gestor ou candidato reprovado)
 - **Autenticação via Supabase** — Login seguro com PyJWT para gestão de sessão
 - **Sistema de notificações** — Alertas in-app e email para gestores, RH e aprovadores
 - **Rate limiting** — Controle de requisições via Flask-Limiter

@@ -18,10 +18,23 @@ def buscar_usuario_por_auth(auth_user_id):
     result = client.table("usuarios").select("*, tenants(nome, slug)").eq("auth_user_id", auth_user_id).limit(1).execute()
     return result.data[0] if result.data else None
 
-def buscar_usuario_por_email(email):
+CAMPOS_SESSAO = ("id", "tenant_id", "nome", "email", "papel", "ativo")
+
+
+def para_sessao(usuario):
+    """Só o que as telas e as permissões usam; o cookie de sessão fica pequeno e sem dados desnecessários."""
+    dados = {k: usuario.get(k) for k in CAMPOS_SESSAO}
+    dados["tenants"] = {"nome": (usuario.get("tenants") or {}).get("nome")}
+    return dados
+
+
+def revalidar_usuario(usuario_id, tenant_id):
+    """Relê o usuário no banco. Devolve o registro enxuto da sessão, ou None se não existe mais."""
     client = get_supabase_client()
-    result = client.table("usuarios").select("*").eq("email", email).limit(1).execute()
-    return result.data[0] if result.data else None
+    result = (client.table("usuarios").select("*, tenants(nome, slug)")
+              .eq("id", usuario_id).eq("tenant_id", tenant_id).limit(1).execute())
+    return para_sessao(result.data[0]) if result.data else None
+
 
 def listar_usuarios_do_tenant(tenant_id):
     client = get_supabase_client()
@@ -29,13 +42,12 @@ def listar_usuarios_do_tenant(tenant_id):
     return result.data if result.data else []
 
 def buscar_usuario_por_id(usuario_id):
+    tenant_id = get_tenant_id()
+    if not tenant_id:
+        return None
     client = get_supabase_client()
-    result = client.table("usuarios").select("*").eq("id", usuario_id).limit(1).execute()
+    result = client.table("usuarios").select("*").eq("id", usuario_id).eq("tenant_id", tenant_id).limit(1).execute()
     return result.data[0] if result.data else None
-
-def atualizar_usuario(usuario_id, data):
-    client = get_supabase_client()
-    client.table("usuarios").update(data).eq("id", usuario_id).execute()
 
 def listar_tenants():
     client = get_supabase_client()

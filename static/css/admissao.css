@@ -1,0 +1,30 @@
+/* Página pública da admissão. Usa as variáveis do portal (.pt). */
+.adm-wrap { max-width: 720px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.adm-card h1 { font-size: 1.4rem; margin: 0 0 .4rem; color: var(--ink); line-height: 1.25; }
+.adm-sub { color: var(--ink-soft); margin: 0 0 1.25rem; line-height: 1.5; }
+.adm-centro { text-align: center; padding: 2.5rem 1.5rem; }
+.adm-icone { font-size: 2rem; color: var(--ink-faint); margin-bottom: .75rem; }
+.adm-icone--ok { color: var(--ok); }
+.adm-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); }
+
+.pt-field select, .pt-field textarea, .pt-field input[type="date"], .pt-field input[type="file"] {
+  width: 100%; box-sizing: border-box; font: 500 1rem "Geist", system-ui, sans-serif; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; padding: .7rem .9rem;
+}
+.pt-field textarea { resize: vertical; min-height: 6rem; }
+.pt-field select:focus, .pt-field textarea:focus, .pt-field input:focus {
+  outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+.pt-field abbr { text-decoration: none; color: var(--err); }
+.adm-invalido input, .adm-invalido select, .adm-invalido textarea { border-color: var(--err); }
+.adm-erro { color: var(--err) !important; font-weight: 600; }
+.adm-badge { font-size: .7rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); vertical-align: middle; }
+.adm-doc { margin: 0; font-size: .88rem; display: flex; gap: .45rem; align-items: baseline; color: var(--ink-soft); }
+.adm-doc--aprovado { color: var(--ok); }
+.adm-doc--rejeitado { color: var(--err); }
+
+.adm-aviso { margin: 0 0 1.25rem; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg); }
+.adm-aviso summary { cursor: pointer; padding: .8rem 1rem; font-weight: 600; font-size: .92rem; color: var(--ink); }
+.adm-aviso > div { padding: 0 1rem 1rem; font-size: .88rem; color: var(--ink-soft); line-height: 1.55; }
+.adm-aviso ul { margin: .25rem 0 .75rem 1.1rem; padding: 0; }
+.adm-acoes { display: flex; gap: .75rem; justify-content: flex-end; flex-wrap: wrap; margin-top: .5rem; }

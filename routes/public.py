@@ -1,20 +1,22 @@
-import os
-import threading
+import re
 import logging
-from flask import Blueprint, render_template, request, flash, redirect, url_for, current_app, g
-from werkzeug.utils import secure_filename
-from models.vaga import get_vaga_by_id, get_all_vagas
-from models.candidatura import create_candidatura, update_candidatura_ai_eval, get_candidatura_by_cpf, update_candidatura_info, update_candidatura_erro, reset_candidatura_ai_eval, get_candidatura_by_id
+from flask import Blueprint, render_template, request, flash, redirect, url_for, g, abort
+from models.vaga import get_all_vagas_public, get_vaga_public_by_id
+from models.candidatura import STATUS_REPROCESSAVEIS, create_candidatura, get_candidatura_by_cpf, reset_candidatura_ai_eval, get_candidatura_by_id
 from models.candidato import criar_ou_buscar_candidato
-from flask import jsonify
+from models.lista_espera import adicionar_lista_espera
+from models.empresa import get_empresa_by_slug, get_vagas_da_empresa
 from services.extrair_texto import extrair_texto_pdf
 from services.obter_dados_vaga import obter_dados_vaga
-from services.upload_curriculo import upload_curriculo, get_curriculo_url
-from ai.agente_avaliar_cv import avaliar_cv
-from src.decorators import login_required, role_required
+from services.upload_curriculo import upload_curriculo
+from ai.agente_avaliar_cv import avaliar_em_segundo_plano
+from src.decorators import role_required
+from routes.auth import limiter
+from src.validacao import cpf_valido
 
 public_bp = Blueprint('public', __name__)
-UPLOAD_DIR = "upload_curriculos"
+
+
 logger = logging.getLogger(__name__)
 
 @public_bp.route('/privacidade')
@@ -25,24 +27,59 @@ def privacidade():
 def index():
     return render_template('public/landing.html')
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+
+
+@public_bp.route('/lista-de-espera', methods=['POST'])
+@limiter.limit("5 per minute; 20 per hour")
+def lista_espera():
+    # Campo isca: bots preenchem, pessoas não veem. Responde "ok" sem salvar.
+    if request.form.get('website'):
+        return redirect(url_for('public.index', lista='ok') + '#lista-espera')
+
+    email = request.form.get('email', '').strip()
+    nome = request.form.get('nome', '').strip()[:120]
+    empresa = request.form.get('empresa', '').strip()[:120]
+
+    if not email or len(email) > 254 or not _EMAIL_RE.match(email):
+        return redirect(url_for('public.index', lista='invalido') + '#lista-espera')
+    if not request.form.get('aceito_termos'):
+        return redirect(url_for('public.index', lista='termos') + '#lista-espera')
+
+    resultado = adicionar_lista_espera(email, nome, empresa)
+    status = {'ok': 'ok', 'duplicado': 'duplicado'}.get(resultado, 'erro')
+    return redirect(url_for('public.index', lista=status) + '#lista-espera')
+
+
 @public_bp.route('/vagas')
 def listar_vagas():
-    vagas = get_all_vagas(active_only=True)
+    vagas = get_all_vagas_public()
     return render_template('public/vagas.html', vagas=vagas)
+
+@public_bp.route('/empresa/<slug>')
+def pagina_carreira(slug):
+    empresa = get_empresa_by_slug(slug)
+    if not empresa or not empresa.get("ativo"):
+        abort(404)
+    vagas = get_vagas_da_empresa(empresa["tenant_id"])
+    return render_template('public/carreira.html', empresa=empresa, vagas=vagas)
 
 @public_bp.route('/vaga/<uuid:id>')
 def vaga_detalhes(id):
-    vaga = get_vaga_by_id(str(id))
+    vaga = get_vaga_public_by_id(str(id))
     if not vaga:
         flash("Vaga não encontrada.", "error")
         return redirect(url_for('public.index'))
+
+    from models.empresa import get_empresa_by_tenant_id
+    empresa = get_empresa_by_tenant_id(vaga["tenant_id"])
 
     beneficios_raw = vaga.get('beneficios') or ''
     partes = [x.strip() for x in beneficios_raw.split(',') if x.strip()]
     beneficios = []
     if partes and len(partes[0]) == 36 and '-' in partes[0]:
-        from database.conexao_supabase import get_supabase_client, get_tenant_id
-        tenant_id = get_tenant_id()
+        from database.conexao_supabase import get_supabase_client
+        tenant_id = vaga["tenant_id"] # Use the tenant_id from the vacancy
         if tenant_id:
             client = get_supabase_client()
             ben_result = client.table("beneficios").select("id, nome").eq("tenant_id", tenant_id).execute()
@@ -50,11 +87,13 @@ def vaga_detalhes(id):
             beneficios = [nome_map.get(p, p) for p in partes]
     else:
         beneficios = partes
-    return render_template('public/vaga.html', vaga=vaga, beneficios=beneficios)
+    ref = request.args.get('ref')
+    return render_template('public/vaga.html', vaga=vaga, beneficios=beneficios, empresa=empresa, ref=ref)
 
 @public_bp.route('/vaga/<uuid:id>/apply', methods=['POST'])
+@limiter.limit("5 per minute; 30 per hour")
 def vaga_apply(id):
-    vaga = get_vaga_by_id(str(id))
+    vaga = get_vaga_public_by_id(str(id))
     if not vaga:
         flash("Vaga não encontrada.", "error")
         return redirect(url_for('public.index'))
@@ -70,38 +109,42 @@ def vaga_apply(id):
         flash("Você precisa aceitar a Política de Privacidade para se candidatar.", "warning")
         return redirect(url_for('public.vaga_detalhes', id=id))
 
-    candidato_existente = get_candidatura_by_cpf(cpf, str(id))
-    existing_id = None
-    if candidato_existente and candidato_existente.get('vaga_id') == str(id):
-        existing_id = candidato_existente.get('id')
+    if not cpf_valido(cpf):
+        flash("CPF inválido. Confira o número digitado.", "warning")
+        return redirect(url_for('public.vaga_detalhes', id=id))
 
-    if not (nome and cpf and telefone and email):
+    if not (nome and telefone and email):
         flash("Preencha todos os campos obrigatórios.", "warning")
         return redirect(url_for('public.vaga_detalhes', id=id))
 
-    if not existing_id and (not curriculo or curriculo.filename == ''):
+    if not curriculo or curriculo.filename == '':
         flash("Nenhum currículo selecionado.", "warning")
         return redirect(url_for('public.vaga_detalhes', id=id))
 
-    local_path = None
+    # Sempre no formato 000.000.000-00, o mesmo que o formulário envia, para achar o cadastro existente
+    d = "".join(c for c in cpf if c.isdigit())
+    cpf = f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+
+    tenant_id = vaga["tenant_id"]
+    # Sem login não dá para provar que quem digita é o dono do CPF: não se altera candidatura existente
+    existente = get_candidatura_by_cpf(cpf, str(id), tenant_id=tenant_id)
+    if existente and existente.get('vaga_id') == str(id):
+        flash("Já existe uma candidatura com este CPF para esta vaga.", "warning")
+        return redirect(url_for('public.vaga_detalhes', id=id))
+
     try:
         texto_extraido = ""
-        curriculo_path = ""
-
-        if curriculo and curriculo.filename != '':
-            curriculo_path = upload_curriculo(curriculo)
-            if curriculo_path:
-                os.makedirs(UPLOAD_DIR, exist_ok=True)
-                timestamp_name = f"{int(__import__('time').time())}_{secure_filename(curriculo.filename)}"
-                local_path = os.path.join(UPLOAD_DIR, timestamp_name)
-                curriculo.seek(0)
-                curriculo.save(local_path)
-                texto_extraido = extrair_texto_pdf(local_path)
+        curriculo_path = upload_curriculo(curriculo)
+        if not curriculo_path:
+            flash("Não foi possível enviar o currículo. Use um arquivo PDF de até 10 MB.", "warning")
+            return redirect(url_for('public.vaga_detalhes', id=id))
+        curriculo.seek(0)
+        texto_extraido = extrair_texto_pdf(curriculo.read())  # direto da memória, sem arquivo temporário
 
         candidato_id = criar_ou_buscar_candidato({
             "nome": nome, "cpf": cpf,
             "telefone": telefone, "email": email
-        })
+        }, tenant_id=tenant_id)
 
         candidatura_data = {
             "vaga_id": str(id),
@@ -110,68 +153,31 @@ def vaga_apply(id):
             "link_curriculo": curriculo_path or "",
         }
 
-        if existing_id:
-            if not curriculo_path:
-                old_data = get_candidatura_by_cpf(cpf, str(id))
-                if old_data:
-                    candidatura_data['resumo'] = old_data.get('resumo', '')
-                    texto_extraido = old_data.get('resumo', '')
-
-            update_candidatura_info(existing_id, {
-                **candidatura_data,
-                "candidato_id": candidato_id,
-                "nome": nome,
-                "telefone": telefone,
-                "email": email,
-            })
-            candidatura_id = existing_id
-            flash("Candidatura atualizada com sucesso!", "success")
-        else:
-            candidatura_id = create_candidatura(candidatura_data)
-            flash("Candidatura enviada com sucesso! Boa sorte!", "success")
+        candidatura_id = create_candidatura(candidatura_data, tenant_id=tenant_id)
+        flash("Candidatura enviada com sucesso! Boa sorte!", "success")
 
         if texto_extraido:
-            vaga_info = obter_dados_vaga(str(id))
-            thread = threading.Thread(
-                target=_avaliar_cv_background,
-                args=(texto_extraido, vaga_info, candidatura_id),
-                daemon=True
-            )
-            thread.start()
+            vaga_info = obter_dados_vaga(str(id), tenant_id=tenant_id)
+            avaliar_em_segundo_plano(texto_extraido, vaga_info, candidatura_id, tenant_id)
 
     except Exception as e:
         logger.error(f"Erro ao processar candidatura: {e}", exc_info=True)
         flash("Ocorreu um erro ao processar sua candidatura. Tente novamente.", "error")
 
-    finally:
-        if local_path and os.path.exists(local_path):
-            try:
-                os.remove(local_path)
-            except Exception as ex:
-                logger.error(f"Erro ao remover arquivo temporario do curriculo: {ex}")
-
     return redirect(url_for('public.vaga_detalhes', id=id))
 
 
-def _avaliar_cv_background(texto, vaga_info, candidatura_id):
-    try:
-        avaliar_cv(texto, vaga_info, candidatura_id)
-    except Exception as e:
-        logger.error(f"Erro na avaliação de IA em background: {e}", exc_info=True)
-        try:
-            update_candidatura_erro(candidatura_id, f"Erro inesperado no processamento: {e}")
-        except Exception:
-            pass
-
-
 @public_bp.route('/candidatura/<uuid:id>/reprocessar-ia', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def candidato_reprocessar_ia(id):
     candidatura = get_candidatura_by_id(str(id))
     if not candidatura:
         flash("Candidatura não encontrada.", "error")
         return redirect(url_for('admin.dashboard'))
+
+    if candidatura.get("status") not in STATUS_REPROCESSAVEIS:
+        flash("Esta candidatura já está em andamento e não pode ser reprocessada.", "warning")
+        return redirect(url_for('admin.candidato_detalhes', id=id))
 
     resumo = candidatura.get("resumo", "")
     vaga_id = candidatura.get("vaga_id")
@@ -184,15 +190,11 @@ def candidato_reprocessar_ia(id):
         flash("Candidatura sem vaga associada.", "error")
         return redirect(url_for('admin.candidato_detalhes', id=id))
 
-    reset_candidatura_ai_eval(str(id))
+    tenant_id = g.usuario.get("tenant_id")
+    reset_candidatura_ai_eval(str(id), tenant_id=tenant_id)
 
-    vaga_info = obter_dados_vaga(vaga_id)
-    thread = threading.Thread(
-        target=_avaliar_cv_background,
-        args=(resumo, vaga_info, str(id)),
-        daemon=True
-    )
-    thread.start()
+    vaga_info = obter_dados_vaga(vaga_id, tenant_id=tenant_id)
+    avaliar_em_segundo_plano(resumo, vaga_info, str(id), tenant_id)
 
     flash("Reprocessamento da análise por IA iniciado em segundo plano.", "info")
     return redirect(url_for('admin.candidato_detalhes', id=id))

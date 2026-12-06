@@ -1,0 +1,87 @@
+<!-- ============ DEMO INTERATIVA ============ -->
+<section id="demo" class="relative z-10 py-32 bg-slate-900 overflow-hidden border-t border-white/5">
+  <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-orange-600/5 rounded-full blur-[140px] pointer-events-none"></div>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+    <div class="text-center mb-16 sa">
+      <span class="text-orange-500 font-black text-xs uppercase tracking-[0.4em] mb-4 block italic">Teste agora</span>
+      <h2 class="text-5xl md:text-7xl font-black text-white tracking-tighter leading-none mb-6">
+        Veja a IA <span class="text-orange-500 italic">em ação.</span>
+      </h2>
+      <p class="text-slate-400 text-lg max-w-2xl mx-auto font-medium leading-relaxed">
+        Escolha um candidato e rode a análise. É assim que cada currículo recebido é comparado com os requisitos da vaga.
+      </p>
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-8 items-start" id="demoApp">
+      <!-- Vaga + candidatos -->
+      <div class="lg:col-span-5 space-y-6 sa">
+        <div class="glass-card spot rounded-[2rem] p-7">
+          <div class="text-[10px] font-black uppercase tracking-[0.3em] text-orange-500 mb-2">Vaga de exemplo</div>
+          <div class="text-white font-black text-xl mb-5">Analista Financeiro Pleno</div>
+          <ul class="space-y-2 text-sm text-slate-400 font-medium" id="demoReqsList"></ul>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-black uppercase tracking-[0.3em] text-white/30 mb-3">1. Escolha um candidato</div>
+          <div class="grid grid-cols-3 gap-3" id="demoCands"></div>
+        </div>
+      </div>
+
+      <!-- Análise -->
+      <div class="lg:col-span-7 sa">
+        <div class="glass-card rounded-[2.5rem] p-7 sm:p-9 hover:!transform-none">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div class="min-w-0">
+              <div class="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">Currículo (trecho)</div>
+              <div class="text-white font-black text-lg truncate" id="demoNome">--</div>
+            </div>
+            <button type="button" id="demoRun" class="btn-shimmer shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-orange-600 px-6 py-3 text-xs font-black uppercase tracking-widest text-white hover:bg-orange-500 active:scale-95 transition-all shadow-[0_10px_30px_rgba(234,88,12,0.35)] disabled:opacity-60 disabled:cursor-wait">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Analisar com IA</span>
+            </button>
+          </div>
+
+          <ul class="rounded-2xl bg-slate-950/50 border border-white/5 p-5 mb-7 space-y-2 text-sm text-slate-300 font-medium leading-relaxed" id="demoCv"></ul>
+
+          <div class="grid sm:grid-cols-[1fr_auto] gap-8 items-center">
+            <ul class="space-y-3" id="demoReqs"></ul>
+            <div class="flex flex-col items-center gap-4">
+              <div class="relative w-36 h-36">
+                <svg viewBox="0 0 100 100" class="w-full h-full">
+                  <circle cx="50" cy="50" r="42" fill="none" stroke-width="9" class="triage-ring-bg" />
+                  <circle cx="50" cy="50" r="42" fill="none" stroke-width="9" class="triage-ring" id="demoRing" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="text-4xl font-black text-white tabular-nums" id="demoNota">--</span>
+                  <span class="text-[8px] font-black uppercase tracking-widest text-white/30">nota de 0 a 100</span>
+                </div>
+              </div>
+              <span class="chip-pop rounded-full px-5 py-2 text-[10px] font-black uppercase tracking-widest border" id="demoRec">--</span>
+            </div>
+          </div>
+        </div>
+        <p class="text-center text-[11px] font-bold text-slate-600 mt-5 leading-relaxed">
+          Demonstração com dados fictícios. Na plataforma, a análise usa o texto do currículo enviado pelo candidato e os requisitos da sua vaga.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ KANBAN ANIMADO ============ -->
+<section id="pipeline" class="relative z-10 py-32 bg-slate-900 overflow-hidden border-t border-white/5">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center mb-16 sa">
+      <span class="text-orange-500 font-black text-xs uppercase tracking-[0.4em] mb-4 block italic">Pipeline visual</span>
+      <h2 class="text-5xl md:text-7xl font-black text-white tracking-tighter leading-none mb-6">
+        Cada candidato, <span class="text-slate-600">no seu lugar.</span>
+      </h2>
+      <p class="text-slate-400 text-lg max-w-2xl mx-auto font-medium leading-relaxed">
+        Acompanhe quem está em cada etapa e mova os candidatos conforme o processo avança.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sa" id="kanban" role="img" aria-label="Exemplo ilustrativo de quadro Kanban com candidatos avançando entre etapas">
+    </div>
+    <p class="text-center text-[11px] font-bold text-slate-600 mt-8">Exemplo ilustrativo com dados fictícios.</p>
+  </div>
+</section>

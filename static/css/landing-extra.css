@@ -1,0 +1,166 @@
+/* Landing page: demo animada, kanban, micro-interações */
+
+/* Barra de progresso de rolagem */
+#scrollProgress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #ea580c, #fbbf24);
+  z-index: 60;
+  pointer-events: none;
+}
+
+/* Título com brilho que passa */
+.headline-shine {
+  background: linear-gradient(100deg, #f97316 20%, #fde68a 45%, #f97316 70%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  display: inline-block;
+  padding-right: 0.14em;
+  animation: headlineShine 6s ease-in-out infinite;
+}
+@keyframes headlineShine {
+  0%, 100% { background-position: 100% 0; }
+  50% { background-position: 0 0; }
+}
+
+/* Spotlight que segue o mouse nos cards */
+.spot {
+  position: relative;
+}
+.spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(249, 115, 22, 0.14),
+    transparent 45%
+  );
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.spot:hover::before {
+  opacity: 1;
+}
+
+/* ---------- Cartão de triagem (hero e demo) ---------- */
+.triage-ring-bg { stroke: rgba(255, 255, 255, 0.08); }
+.triage-ring {
+  stroke: url(#ringGrad);
+  stroke-linecap: round;
+  stroke-dasharray: 264;
+  stroke-dashoffset: 264;
+  transition: stroke-dashoffset 1.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+.cv-lines span {
+  display: block;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  margin-bottom: 9px;
+}
+.cv-scan {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  height: 36px;
+  top: -36px;
+  background: linear-gradient(180deg, transparent, rgba(249, 115, 22, 0.35), transparent);
+  border-bottom: 1px solid rgba(249, 115, 22, 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+.cv-scan.run {
+  opacity: 1;
+  animation: cvScan 1.5s ease-in-out forwards;
+}
+@keyframes cvScan {
+  from { top: -36px; opacity: 1; }
+  85% { opacity: 1; }
+  to { top: 100%; opacity: 0; }
+}
+.cv-lines span.hit {
+  background: rgba(249, 115, 22, 0.45);
+  transition: background 0.4s;
+}
+.chip-pop {
+  opacity: 0;
+  transform: translateY(6px) scale(0.9);
+  transition: opacity 0.4s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.chip-pop.in {
+  opacity: 1;
+  transform: none;
+}
+.fade-swap {
+  transition: opacity 0.3s;
+}
+.fade-swap.out {
+  opacity: 0;
+}
+.float-slow {
+  animation: float 5s ease-in-out infinite;
+}
+
+/* ---------- Demo interativa ---------- */
+.cand-tab {
+  transition: all 0.3s;
+}
+.cand-tab[aria-pressed="true"] {
+  border-color: rgba(249, 115, 22, 0.6);
+  background: rgba(249, 115, 22, 0.1);
+  box-shadow: 0 0 30px -8px rgba(249, 115, 22, 0.5);
+}
+.req-row .req-icon {
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.req-row.state-1 .req-icon { background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4); }
+.req-row.state-half .req-icon { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+.req-row.state-0 .req-icon { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border-color: rgba(148, 163, 184, 0.3); }
+.req-row .req-evid {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.5s, opacity 0.5s;
+}
+.req-row.done .req-evid {
+  max-height: 60px;
+  opacity: 1;
+}
+
+/* ---------- Kanban animado ---------- */
+.kb-col {
+  min-height: 250px;
+}
+.kb-card {
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.kb-card.moved {
+  animation: kbPulse 1.2s ease-out;
+}
+@keyframes kbPulse {
+  0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.7); }
+  100% { box-shadow: 0 0 0 18px rgba(249, 115, 22, 0); }
+}
+
+/* Movimento reduzido: tudo estático e legível */
+@media (prefers-reduced-motion: reduce) {
+  .a-fiu, .a-fil, .a-fir { animation: none !important; opacity: 1 !important; }
+  .sa { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .btn-shimmer::after, .headline-shine, .float-slow { animation: none !important; }
+  .headline-shine { background-position: 0 0; }
+  .cv-scan { display: none; }
+  .triage-ring, .chip-pop, .req-row .req-icon, .req-row .req-evid, .kb-card { transition: none !important; }
+  #scrollProgress { display: none; }
+}

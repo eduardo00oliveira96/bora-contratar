@@ -1,0 +1,67 @@
+{% extends "admin_base.html" %}
+{% block title %}Formulários de admissão | Bora Contratar{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex justify-between items-center gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Formulários de admissão</h1>
+        <p class="text-slate-500 dark:text-slate-400 text-sm">Dados e documentos que o candidato contratado precisa enviar. Cada ficha técnica usa um destes formulários.</p>
+    </div>
+    <div class="flex gap-2">
+        {% if not modelos %}
+        <form action="{{ url_for('admissao.modelos_padrao') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium py-2 px-4 rounded-lg transition-colors">
+                Criar modelo padrão
+            </button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('admissao.modelos_novo') }}"
+            class="bg-brand-600 hover:bg-brand-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> Novo formulário
+        </a>
+    </div>
+</div>
+
+<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead class="bg-slate-50 dark:bg-slate-800/50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Nome</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Campos</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Em uso</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Ações</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+                {% for m in modelos %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                    <td class="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white">{{ m.nome }}</td>
+                    <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">{{ m.campos|length }}</td>
+                    <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">{{ m.em_uso }} ficha(s)/vaga(s)</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <a href="{{ url_for('admissao.modelos_editar', id=m.id) }}" class="text-brand-600 hover:text-brand-900 dark:text-brand-400 mr-3 transition-colors" aria-label="Editar">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </a>
+                        <form action="{{ url_for('admissao.modelos_arquivar', id=m.id) }}" method="POST" class="inline"
+                            onsubmit="return confirm('Arquivar este formulário?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="text-slate-400 hover:text-red-500 transition-colors" aria-label="Arquivar">
+                                <i class="fa-solid fa-box-archive"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="px-6 py-10 text-center text-slate-500 dark:text-slate-400">
+                        Nenhum formulário ainda. Crie o modelo padrão ou monte o seu.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

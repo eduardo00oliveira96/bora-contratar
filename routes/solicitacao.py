@@ -1,25 +1,25 @@
+import logging
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g
 from src.decorators import login_required, role_required
 from models.vaga import (
     criar_solicitacao, get_vaga_by_id, triar_solicitacao,
     encaminhar_para_aprovacao, atualizar_status_vaga,
-    preencher_ficha_tecnica, get_solicitacoes_por_papel, get_all_vagas
+    preencher_ficha_tecnica
 )
 from models.solicitacao import (
     adicionar_aprovador, get_aprovadores_da_solicitacao,
     registrar_parecer_aprovador, verificar_status_aprovacao,
     get_aprovacao_pendente, listar_aprovadores_disponiveis
 )
-from models.usuario import listar_usuarios_do_tenant
-from models.ficha_tecnica import listar_fichas, get_ficha_by_id, atualizar_ficha
+from models.ficha_tecnica import listar_fichas, get_ficha_by_id
 from models.entrevista import copiar_etapas_da_ficha
 from models.notificacao import notificar_gestor, notificar_rh, notificar_aprovadores
 
 solicitacao_bp = Blueprint('solicitacao', __name__, url_prefix='/solicitacao')
+logger = logging.getLogger(__name__)
 
 
 @solicitacao_bp.route('/nova', methods=['GET', 'POST'])
-@login_required
 @role_required('gestor', 'admin', 'superadmin')
 def nova():
     usuario = g.usuario
@@ -74,6 +74,7 @@ def nova():
                     "salario": ficha.get("salario"),
                     "beneficios": ficha.get("beneficios"),
                     "ficha_tecnica_id": ficha_id,
+                    "admissao_modelo_id": ficha.get("admissao_modelo_id"),
                 })
                 copiar_etapas_da_ficha(vaga_id, ficha_id)
 
@@ -101,6 +102,14 @@ def detalhes(id):
         return redirect(url_for('admin.dashboard'))
 
     aprovadores = get_aprovadores_da_solicitacao(str(id))
+    papel, uid = usuario.get("papel"), usuario.get("id")
+    # Gestor só vê as que abriu; aprovador só as que foi chamado a aprovar
+    if papel == "gestor" and uid not in (vaga.get("gestor_owner_id"), vaga.get("criado_por")):
+        flash("Você não tem permissão para ver esta solicitação.", "error")
+        return redirect(url_for('admin.dashboard'))
+    if papel == "aprovador" and uid not in {a.get("usuario_id") for a in aprovadores}:
+        flash("Você não tem permissão para ver esta solicitação.", "error")
+        return redirect(url_for('admin.dashboard'))
     status_aprovacao = verificar_status_aprovacao(str(id))
     aprovacao_pendente = None
 
@@ -115,7 +124,6 @@ def detalhes(id):
 
 
 @solicitacao_bp.route('/<uuid:id>/triar', methods=['GET', 'POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def triar(id):
     usuario = g.usuario
@@ -147,12 +155,12 @@ def triar(id):
             try:
                 triar_solicitacao(str(id), "validada", observacoes)
                 if any(ficha.values()):
-                    preencher_ficha_tecnica(str(id), ficha)
-                    if vaga.get("ficha_tecnica_id"):
-                        atualizar_ficha(vaga["ficha_tecnica_id"], ficha)
+                    preencher_ficha_tecnica(str(id), ficha)  # só a cópia desta vaga; a ficha-modelo não muda
                 if aprovador_ids:
-                    for ordem, apr_id in enumerate(aprovador_ids, 1):
-                        adicionar_aprovador(str(id), apr_id, ordem)
+                    adicionados = [adicionar_aprovador(str(id), apr_id, ordem)
+                                   for ordem, apr_id in enumerate(aprovador_ids, 1)]
+                    if not all(adicionados):  # aprovador de outra empresa, inativo ou inexistente
+                        raise ValueError("aprovador inválido")
                     encaminhar_para_aprovacao(str(id))
                     mensagem = "Solicitação validada e encaminhada para aprovação."
                 else:
@@ -166,6 +174,7 @@ def triar(id):
                 )
                 flash(mensagem, "success")
             except Exception:
+                logger.exception("Erro ao validar solicitação %s", id)
                 atualizar_status_vaga(str(id), "solicitada", {"parecer_rh": None, "observacoes_rh": None})
                 flash("Erro ao processar validação. Operação revertida.", "error")
         elif parecer == "ajustes":
@@ -199,7 +208,6 @@ def triar(id):
 
 
 @solicitacao_bp.route('/<uuid:id>/aprovar', methods=['POST'])
-@login_required
 @role_required('aprovador')
 def aprovar(id):
     usuario = g.usuario
@@ -256,7 +264,7 @@ def aprovar(id):
     )
     notificar_aprovadores(
         vaga, "parecer_aprovador",
-        f"Atualização na aprovação",
+        "Atualização na aprovação",
         f"{usuario.get('nome')} registrou parecer '{status_geral}'."
     )
 
@@ -265,7 +273,6 @@ def aprovar(id):
 
 
 @solicitacao_bp.route('/<uuid:id>/recusar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def recusar(id):
     usuario = g.usuario
@@ -332,7 +339,6 @@ def ajustar(id):
 
 
 @solicitacao_bp.route('/<uuid:id>/recrutar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def iniciar_recrutamento(id):
     vaga = get_vaga_by_id(str(id))
@@ -350,7 +356,6 @@ def iniciar_recrutamento(id):
 
 
 @solicitacao_bp.route('/<uuid:id>/publicar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def publicar(id):
     vaga = get_vaga_by_id(str(id))
@@ -358,8 +363,8 @@ def publicar(id):
         flash("Vaga não encontrada.", "error")
         return redirect(url_for('admin.dashboard'))
 
-    if vaga.get("status_vaga") not in ("em_recrutamento", "publicada"):
-        flash("Só é possível publicar vagas em recrutamento.", "warning")
+    if vaga.get("status_vaga") not in ("em_recrutamento", "publicada", "rascunho"):
+        flash("Só é possível publicar vagas em recrutamento ou rascunho.", "warning")
         return redirect(url_for('solicitacao.detalhes', id=id))
 
     atualizar_status_vaga(str(id), "publicada", {"ativo": True})

@@ -1,0 +1,43 @@
+{# Lista de vagas compartilhada. Espera: lista, mostrar_empresa, ref_carreira. #}
+{% set locais = lista|map(attribute='local_trabalho')|select|unique|list %}
+{% set contratos = lista|map(attribute='tipo_contrato')|select|unique|list %}
+
+{% if lista|length > 3 %}
+<div class="pt-filters" role="search" data-filters>
+  <label class="pt-search">
+    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+    <span class="pt-sr">Buscar vaga</span>
+    <input type="search" placeholder="Buscar por cargo{% if mostrar_empresa %} ou empresa{% endif %}" data-f="q" autocomplete="off" />
+  </label>
+  {% if locais|length > 1 %}
+  <label class="pt-select"><span class="pt-sr">Local</span>
+    <select data-f="local"><option value="">Todos os locais</option>{% for l in locais %}<option>{{ l }}</option>{% endfor %}</select>
+  </label>
+  {% endif %}
+  {% if contratos|length > 1 %}
+  <label class="pt-select"><span class="pt-sr">Contrato</span>
+    <select data-f="contrato"><option value="">Todos os contratos</option>{% for c in contratos %}<option>{{ c }}</option>{% endfor %}</select>
+  </label>
+  {% endif %}
+</div>
+{% endif %}
+
+<ul class="pt-jobs" data-jobs>
+  {% for vaga in lista %}
+  <li class="pt-job" data-q="{{ (vaga.titulo ~ ' ' ~ (vaga.empresa_nome or ''))|lower }}" data-local="{{ vaga.local_trabalho or '' }}" data-contrato="{{ vaga.tipo_contrato or '' }}">
+    <a href="{{ url_for('public.vaga_detalhes', id=vaga.id, ref='carreira') if ref_carreira else url_for('public.vaga_detalhes', id=vaga.id) }}" class="pt-job__link">
+      <span class="pt-job__main">
+        <span class="pt-job__title">{{ vaga.titulo }}</span>
+        <span class="pt-job__meta">
+          {% if mostrar_empresa and vaga.empresa_nome %}<span>{{ vaga.empresa_nome }}</span>{% endif %}
+          {% if vaga.local_trabalho %}<span>{{ vaga.local_trabalho }}</span>{% endif %}
+          {% if vaga.tipo_contrato %}<span>{{ vaga.tipo_contrato }}</span>{% endif %}
+          {% if vaga.salario and vaga.divulgar_salario %}<span class="pt-job__pay">R$ {{ "{:,.2f}".format(vaga.salario).replace(',', 'v').replace('.', ',').replace('v', '.') }}</span>{% endif %}
+        </span>
+      </span>
+      <i class="fa-solid fa-arrow-right pt-job__arrow" aria-hidden="true"></i>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+<p class="pt-none" data-none hidden>Nenhuma vaga com esses filtros.</p>

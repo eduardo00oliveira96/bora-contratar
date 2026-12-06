@@ -1,20 +1,18 @@
-import json
-import ast
 import requests
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g, Response
-from src.decorators import login_required, role_required
+from src.json_utils import lista_de_texto
+from src.decorators import role_required
 from models.vaga import get_vaga_by_id, iniciar_entrevistas_vaga
 from models.candidatura import get_candidatura_by_id, contratar_candidato, mover_banco_talentos
 from services.upload_curriculo import get_curriculo_url
 from models.entrevista import (
-    get_etapas_da_vaga, adicionar_etapa, remover_etapa,
-    iniciar_entrevistas_candidato, get_progresso_candidato,
-    avancar_etapa, get_etapa_by_id, agendar_entrevista,
-    copiar_etapas_da_ficha,
+    get_etapas_da_vaga, adicionar_etapa, iniciar_entrevistas_candidato, get_progresso_candidato,
+    avancar_etapa, agendar_entrevista,
     get_candidatos_pipeline_por_vaga,
     get_candidatos_selecionados,
     get_agendamentos,
     reagendar_entrevista,
+    get_entrevista_com_vaga,
 )
 from models.notificacao import notificar_entrevista_agendada, notificar_entrevista_reagendada
 
@@ -22,7 +20,7 @@ entrevista_bp = Blueprint('entrevista', __name__, url_prefix='/entrevistas')
 
 
 @entrevista_bp.route('/vaga/<uuid:id>')
-@login_required
+@role_required('admin', 'rh', 'superadmin')
 def pipeline(id):
     vaga = get_vaga_by_id(str(id))
     if not vaga:
@@ -38,7 +36,6 @@ def pipeline(id):
 
 
 @entrevista_bp.route('/agenda')
-@login_required
 @role_required('admin', 'rh', 'superadmin', 'gestor')
 def agenda():
     agendamentos = get_agendamentos()
@@ -58,7 +55,6 @@ def agenda():
 
 
 @entrevista_bp.route('/vaga/<uuid:id>/configurar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def configurar(id):
     vaga = get_vaga_by_id(str(id))
@@ -100,22 +96,8 @@ def configurar(id):
     return redirect(url_for('entrevista.pipeline', id=id))
 
 
-@entrevista_bp.route('/etapa/<uuid:id>/remover', methods=['POST'])
-@login_required
-@role_required('admin', 'rh', 'superadmin')
-def remover_etapa_route(id):
-    etapa = get_etapa_by_id(str(id))
-    if not etapa:
-        flash("Etapa não encontrada.", "error")
-        return redirect(url_for('admin.dashboard'))
-    vaga_id = etapa["vaga_id"]
-    remover_etapa(str(id))
-    flash("Etapa removida.", "success")
-    return redirect(url_for('entrevista.pipeline', id=vaga_id))
-
-
 @entrevista_bp.route('/candidatura/<uuid:id>')
-@login_required
+@role_required('admin', 'rh', 'superadmin', 'gestor')
 def candidato_progresso(id):
     candidato = get_candidatura_by_id(str(id))
     if not candidato:
@@ -139,20 +121,8 @@ def candidato_progresso(id):
     if not etapa_atual and progresso:
         etapa_atual = progresso[-1]
 
-    def _parse_json_list(val):
-        if not val:
-            return []
-        if isinstance(val, list):
-            return val
-        for fn in (json.loads, ast.literal_eval):
-            try:
-                return fn(val)
-            except:
-                continue
-        return []
-
-    fortes = _parse_json_list(candidato.get("pontos_fortes"))
-    gaps = _parse_json_list(candidato.get("gaps_atencao"))
+    fortes = lista_de_texto(candidato.get("pontos_fortes"))
+    gaps = lista_de_texto(candidato.get("gaps_atencao"))
 
     return render_template('admin/entrevistas/candidato.html',
                          candidato=candidato, progresso=progresso, vaga=vaga,
@@ -161,7 +131,7 @@ def candidato_progresso(id):
 
 
 @entrevista_bp.route('/candidatura/<uuid:id>/vista')
-@login_required
+@role_required('admin', 'rh', 'superadmin', 'gestor')
 def candidato_vista(id):
     candidato = get_candidatura_by_id(str(id))
     if not candidato:
@@ -169,20 +139,8 @@ def candidato_vista(id):
 
     vaga = get_vaga_by_id(candidato.get("vaga_id"))
 
-    def _parse_json_list(val):
-        if not val:
-            return []
-        if isinstance(val, list):
-            return val
-        for fn in (json.loads, ast.literal_eval):
-            try:
-                return fn(val)
-            except:
-                continue
-        return []
-
-    fortes = _parse_json_list(candidato.get("pontos_fortes"))
-    gaps = _parse_json_list(candidato.get("gaps_atencao"))
+    fortes = lista_de_texto(candidato.get("pontos_fortes"))
+    gaps = lista_de_texto(candidato.get("gaps_atencao"))
 
     return render_template('admin/entrevistas/candidato_vista.html',
                          candidato=candidato, vaga=vaga,
@@ -190,7 +148,7 @@ def candidato_vista(id):
 
 
 @entrevista_bp.route('/candidatura/<uuid:id>/curriculo')
-@login_required
+@role_required('admin', 'rh', 'superadmin', 'gestor')
 def candidato_curriculo(id):
     candidato = get_candidatura_by_id(str(id))
     if not candidato or not candidato.get('link_curriculo'):
@@ -206,12 +164,11 @@ def candidato_curriculo(id):
             return "", 502
         return Response(r.content, mimetype='application/pdf',
                        headers={'Content-Disposition': 'inline'})
-    except:
+    except requests.RequestException:
         return "", 502
 
 
 @entrevista_bp.route('/candidatura/<uuid:id>/iniciar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def iniciar_por_candidato(id):
     candidato = get_candidatura_by_id(str(id))
@@ -229,7 +186,7 @@ def iniciar_por_candidato(id):
     ids_criados = iniciar_entrevistas_candidato(str(id), vaga_id, agendado_para)
 
     if not ids_criados:
-        flash("Erro ao iniciar entrevistas. O candidato pode já estar em andamento.", "error")
+        flash("Só candidatos selecionados ou já em entrevistas podem ser agendados.", "error")
         return redirect(url_for('entrevista.pipeline', id=vaga_id))
 
     flash(f"Candidato {candidato.get('nome', '')} agendado e movido para entrevistas.", "success")
@@ -244,7 +201,6 @@ def iniciar_por_candidato(id):
 
 
 @entrevista_bp.route('/entrevista/<uuid:id>/avancar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def avancar_etapa_route(id):
     status = request.form.get('status')
@@ -253,15 +209,7 @@ def avancar_etapa_route(id):
         flash("Status inválido.", "error")
         return redirect(url_for('admin.dashboard'))
 
-    entrevista = None
-    client = __import__('database.conexao_supabase', fromlist=['get_supabase_client'])
-    from database.conexao_supabase import get_supabase_client, get_tenant_id
-    tenant_id = get_tenant_id()
-    if tenant_id:
-        client_sup = get_supabase_client()
-        result = client_sup.table("entrevistas_candidato").select("*, etapas_entrevista!inner(vaga_id)").eq("id", str(id)).eq("tenant_id", tenant_id).limit(1).execute()
-        if result.data:
-            entrevista = result.data[0]
+    entrevista = get_entrevista_com_vaga(id)
 
     if not entrevista:
         flash("Registro de entrevista não encontrado.", "error")
@@ -280,7 +228,6 @@ def avancar_etapa_route(id):
 
 
 @entrevista_bp.route('/entrevista/<uuid:id>/agendar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def agendar_entrevista_route(id):
     agendado_para = request.form.get('agendado_para')
@@ -288,14 +235,7 @@ def agendar_entrevista_route(id):
         flash("Informe a data/hora do agendamento.", "warning")
         return redirect(request.referrer or url_for('admin.dashboard'))
 
-    entrevista = None
-    from database.conexao_supabase import get_supabase_client, get_tenant_id
-    tenant_id = get_tenant_id()
-    if tenant_id:
-        client_sup = get_supabase_client()
-        result = client_sup.table("entrevistas_candidato").select("*, etapas_entrevista!inner(vaga_id)").eq("id", str(id)).eq("tenant_id", tenant_id).limit(1).execute()
-        if result.data:
-            entrevista = result.data[0]
+    entrevista = get_entrevista_com_vaga(id)
 
     if not entrevista:
         flash("Registro não encontrado.", "error")
@@ -303,7 +243,6 @@ def agendar_entrevista_route(id):
 
     agendar_entrevista(str(id), agendado_para)
 
-    from models.candidatura import get_candidatura_by_id
     cand = get_candidatura_by_id(entrevista.get("candidatura_id"))
     vaga = get_vaga_by_id(entrevista["etapas_entrevista"]["vaga_id"])
     if cand and vaga:
@@ -317,26 +256,18 @@ def agendar_entrevista_route(id):
 
 
 @entrevista_bp.route('/entrevista/<uuid:id>/reagendar', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def reagendar_entrevista_route(id):
     agendado_para = request.form.get('agendado_para')
     if not agendado_para:
         return {"ok": False, "erro": "Data obrigatória"}, 400
 
-    from database.conexao_supabase import get_supabase_client, get_tenant_id
-    tenant_id = get_tenant_id()
-    if not tenant_id:
-        return {"ok": False, "erro": "Sem tenant"}, 400
-    client_sup = get_supabase_client()
-    result = client_sup.table("entrevistas_candidato").select("*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey(vaga_id)").eq("id", str(id)).eq("tenant_id", tenant_id).limit(1).execute()
-    if not result.data:
+    entrevista = get_entrevista_com_vaga(id)
+    if not entrevista:
         return {"ok": False, "erro": "Entrevista não encontrada"}, 404
 
     reagendar_entrevista(str(id), agendado_para)
 
-    entrevista = result.data[0]
-    from models.candidatura import get_candidatura_by_id
     cand = get_candidatura_by_id(entrevista.get("candidatura_id"))
     vaga = get_vaga_by_id(entrevista["etapas_entrevista"]["vaga_id"])
     if cand and vaga:
@@ -349,10 +280,9 @@ def reagendar_entrevista_route(id):
 
 
 @entrevista_bp.route('/api/mover', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def kanban_mover():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     candidatura_id = data.get("candidatura_id")
     entrevista_id = data.get("entrevista_id")
     acao = data.get("acao")
@@ -385,17 +315,12 @@ def kanban_mover():
     elif acao == "contratar":
         if not feedback:
             return {"ok": False, "erro": "Feedback é obrigatório"}, 400
-        from database.conexao_supabase import get_supabase_client, get_tenant_id
-        tenant_id = get_tenant_id()
-        if not tenant_id:
-            return {"ok": False, "erro": "Sem tenant"}, 400
-        client = get_supabase_client()
-        c = client.table("candidaturas").select("vaga_id, status").eq("id", str(candidatura_id)).eq("tenant_id", tenant_id).limit(1).execute()
-        if not c.data:
+        cand = get_candidatura_by_id(str(candidatura_id))
+        if not cand:
             return {"ok": False, "erro": "Candidatura não encontrada"}, 404
-        if c.data[0].get("status") != "Aprovado_Entrevistas":
+        if cand.get("status") != "Aprovado_Entrevistas":
             return {"ok": False, "erro": "Só é possível contratar candidatos aprovados em todas as etapas"}, 400
-        contratar_candidato(str(candidatura_id), c.data[0]["vaga_id"])
+        contratar_candidato(str(candidatura_id), cand["vaga_id"])
     else:
         return {"ok": False, "erro": "Ação inválida"}, 400
 
@@ -403,7 +328,6 @@ def kanban_mover():
 
 
 @entrevista_bp.route('/vaga/<uuid:id>/contratar/<uuid:candidatura_id>', methods=['POST'])
-@login_required
 @role_required('admin', 'rh', 'superadmin')
 def contratar(id, candidatura_id):
     vaga = get_vaga_by_id(str(id))
