@@ -1,17 +1,48 @@
-from flask import Blueprint, g, render_template
+from datetime import date
+
+from flask import Blueprint, g, render_template, url_for
 
 from models.colaborador import RH, get_por_usuario
+from models.feedback import TIPO_ROTULO, pendentes as feedbacks_pendentes
 from models.mural import LEITORES, PRESENCAS, TIPOS, aniversarios, feed
+from models.pdi import resumo as resumo_pdi
+from models.reuniao import resumo as resumo_reunioes
 from models.usuario import buscar_usuario_por_id
 from src.decorators import role_required
 
 espaco_bp = Blueprint('espaco', __name__)
 
 
+def _painel(usuario, colab, posts):
+    """O que o colaborador precisa fazer agora e o resumo de cada área, para a tela inicial dele."""
+    reunioes, pdi, fb = resumo_reunioes(usuario), resumo_pdi(colab["id"]) if colab else None, feedbacks_pendentes(usuario)
+    tarefas = [{"icone": "fa-solid fa-envelope-open-text", "titulo": f"Confirmar leitura: {p['titulo']}", "detalhe": "O RH pediu a sua confirmação",
+                "url": url_for('espaco.inicio', _anchor=f"post-{p['id']}")}
+               for p in posts if p["exige_leitura"] and not p.get("li")]
+    tarefas += [{"icone": "fa-solid fa-star-half-stroke", "titulo": f"{TIPO_ROTULO[a['tipo']]}" + (f": {a['colaborador_nome']}" if a["tipo"] == "gestor" else ""),
+                 "detalhe": f"{a['ciclo']['titulo']} · até {a['ciclo']['prazo'][8:10]}/{a['ciclo']['prazo'][5:7]}", "url": url_for('feedback.avaliar', id=a["id"])} for a in fb]
+    if reunioes["acoes_abertas"]:
+        n = reunioes["acoes_abertas"]
+        tarefas.append({"icone": "fa-solid fa-list-check", "titulo": f"{n} ação{'' if n == 1 else 'ões'} em aberto dos seus 1:1", "detalhe": "Combinados com o seu gestor",
+                        "url": url_for('reuniao.listar_reunioes')})
+    if pdi and pdi["atrasadas"]:
+        n = pdi["atrasadas"]
+        tarefas.append({"icone": "fa-solid fa-seedling", "titulo": f"{n} meta{'' if n == 1 else 's'} do PDI com prazo vencido", "detalhe": pdi["pdi"]["titulo"],
+                        "url": url_for('pdi.detalhe', id=pdi["pdi"]["id"])})
+    return {"tarefas": tarefas, "reunioes": reunioes, "pdi": pdi, "feedbacks": len(fb)}
+
+
 @espaco_bp.route('/')
 @role_required(*LEITORES)
 def inicio():
-    colab = get_por_usuario(g.usuario["id"])
+    u = g.usuario
+    colab = get_por_usuario(u["id"])
     gestor = buscar_usuario_por_id(colab["gestor_id"]) if colab and colab.get("gestor_id") else None
-    return render_template('espaco/inicio.html', colab=colab, gestor=gestor, posts=feed(g.usuario["id"], rh=g.usuario["papel"] in RH), tipos=TIPOS, presencas=PRESENCAS, datas=aniversarios(),
-                           rh=g.usuario["papel"] in RH)
+    posts = feed(u["id"], rh=u["papel"] in RH)
+    datas = aniversarios()
+    hoje = date.today()
+    anos_de_casa = hoje.year - int(colab["data_inicio"][:4]) if colab and colab.get("data_inicio") else None
+    aniversario_hoje = any(a["dia"] == datas["hoje"] and a["nome"] == u["nome"] for a in datas["aniversariantes"])
+    return render_template('espaco/inicio.html', colab=colab, gestor=gestor, posts=posts, tipos=TIPOS, presencas=PRESENCAS, datas=datas,
+                           rh=u["papel"] in RH, anos_de_casa=anos_de_casa, aniversario_hoje=aniversario_hoje,
+                           painel=_painel(u, colab, posts) if u["papel"] == "colaborador" else None)
