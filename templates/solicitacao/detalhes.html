@@ -39,11 +39,11 @@
                 </div>
                 <div>
                     <p class="text-slate-500 dark:text-slate-400 font-medium">Local</p>
-                    <p class="text-slate-900 dark:text-white font-semibold">{{ vaga.local_trabalho }}</p>
+                    <p class="text-slate-900 dark:text-white font-semibold">{{ vaga.local_trabalho or '-' }}</p>
                 </div>
                 <div>
                     <p class="text-slate-500 dark:text-slate-400 font-medium">Contrato</p>
-                    <p class="text-slate-900 dark:text-white font-semibold">{{ vaga.tipo_contrato }}</p>
+                    <p class="text-slate-900 dark:text-white font-semibold">{{ vaga.tipo_contrato or '-' }}</p>
                 </div>
                 <div>
                     <p class="text-slate-500 dark:text-slate-400 font-medium">Previsão Início</p>

@@ -19,6 +19,8 @@ from models.notificacao import notificar_entrevista_agendada, notificar_entrevis
 
 entrevista_bp = Blueprint('entrevista', __name__, url_prefix='/entrevistas')
 
+MSG_CONTRATADO = "Candidato contratado! Inicie a admissão digital abaixo para coletar os dados e documentos."
+
 
 @entrevista_bp.route('/vaga/<uuid:id>')
 @role_required('admin', 'rh', 'superadmin')
@@ -327,6 +329,8 @@ def kanban_mover():
             return {"ok": False, "erro": "Só é possível contratar candidatos aprovados em todas as etapas"}, 400
         if not contratar_candidato(str(candidatura_id), cand["vaga_id"]):
             return {"ok": False, "erro": "Não foi possível contratar: a vaga já tem um contratado."}, 409
+        flash(MSG_CONTRATADO, "success")
+        return {"ok": True, "redirect": url_for('admin.candidato_detalhes', id=candidatura_id)}
     else:
         return {"ok": False, "erro": "Ação inválida"}, 400
 
@@ -343,7 +347,7 @@ def contratar(id, candidatura_id):
 
     ok = contratar_candidato(str(candidatura_id), str(id))
     if ok:
-        flash("Candidato contratado! Vaga concluída.", "success")
-    else:
-        flash("Não foi possível contratar. Verifique se o candidato está aprovado em todas as etapas.", "warning")
+        flash(MSG_CONTRATADO, "success")
+        return redirect(url_for('admin.candidato_detalhes', id=candidatura_id))
+    flash("Não foi possível contratar. Verifique se o candidato está aprovado em todas as etapas.", "warning")
     return redirect(url_for('admin.dashboard'))

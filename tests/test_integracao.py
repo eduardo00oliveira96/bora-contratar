@@ -747,3 +747,21 @@ def test_banco_recusa_status_de_candidatura_invalido(banco, empresa, migration_0
         banco.table("candidaturas").insert({"tenant_id": t, "vaga_id": vaga, "status": "Aprovadu"}).execute()
     ok = banco.table("candidaturas").insert({"tenant_id": t, "vaga_id": vaga}).execute().data[0]
     assert ok["status"] == "Pendente"
+
+
+def test_contratar_leva_para_a_ficha_com_a_admissao(app, banco, empresa):
+    # os dois caminhos de contratação terminam na ficha da candidatura, onde se inicia a admissão digital
+    vaga, cdt, _ = _candidatura(banco, empresa, "Aprovado_Entrevistas")
+    vaga2 = banco.table("vagas").insert({"tenant_id": empresa["tenant"], "titulo": "V2"}).execute().data[0]["id"]
+    cand2 = banco.table("candidatos").insert({"tenant_id": empresa["tenant"], "nome": "J", "cpf": "111.444.777-35"}).execute().data[0]["id"]
+    cdt2 = banco.table("candidaturas").insert({"tenant_id": empresa["tenant"], "vaga_id": vaga2, "candidato_id": cand2,
+                                               "status": "Aprovado_Entrevistas"}).execute().data[0]["id"]
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        r = _entrar(app, empresa).post(f"/entrevistas/vaga/{vaga}/contratar/{cdt}")
+        r2 = _entrar(app, empresa).post("/entrevistas/api/mover", json={"candidatura_id": cdt2, "acao": "contratar", "feedback": "ok"})
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/admin/candidato/{cdt}")
+    assert r2.get_json()["redirect"].endswith(f"/admin/candidato/{cdt2}")
+    assert _status(banco, cdt)["status"] == "Contratado" and _status(banco, cdt2)["status"] == "Contratado"

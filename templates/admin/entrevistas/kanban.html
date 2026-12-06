@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% block title %}Entrevistas — {{ g.usuario.nome if g.usuario else 'RH' }} | Bora Contratar{% endblock %}
+{% block title %}Entrevistas — {{ vaga.titulo }} | Bora Contratar{% endblock %}
 
 {% block content %}
 <div class="mb-4">
@@ -7,8 +7,8 @@
      class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-1">
     <i class="fa-solid fa-arrow-left mr-2"></i> Voltar para Vagas
   </a>
-  <h1 class="text-xl font-bold text-slate-900 dark:text-white">{{ g.usuario.nome if g.usuario else 'RH' }}</h1>
-  <p class="text-sm text-slate-500 dark:text-slate-400">{{ vaga.titulo }}</p>
+  <h1 class="text-xl font-bold text-slate-900 dark:text-white">{{ vaga.titulo }}</h1>
+  <p class="text-sm text-slate-500 dark:text-slate-400">Pipeline de entrevistas</p>
 </div>
 
 {% set colunas = pipeline_data.colunas %}
