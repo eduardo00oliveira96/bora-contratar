@@ -76,7 +76,7 @@ def get_entrevista_com_vaga(entrevista_id):
     if not tenant_id:
         return None
     client = get_supabase_client()
-    result = client.table("entrevistas_candidato").select("*, etapas_entrevista!inner(vaga_id)").eq("id", str(entrevista_id)).eq("tenant_id", tenant_id).limit(1).execute()
+    result = client.table("entrevistas_candidato").select("*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey!inner(vaga_id)").eq("id", str(entrevista_id)).eq("tenant_id", tenant_id).limit(1).execute()
     return result.data[0] if result.data else None
 
 
@@ -167,7 +167,7 @@ def avancar_etapa(entrevista_id, status, feedback="", entrevistador_id=None, age
     client = get_supabase_client()
     
     # Busca dados atuais antes do update para saber vaga_id e candidatura_id
-    entrevista_atual = client.table("entrevistas_candidato").select("*, etapas_entrevista!inner(vaga_id, ordem, titulo, responsavel_papel)").eq("id", entrevista_id).eq("tenant_id", tenant_id).limit(1).execute()
+    entrevista_atual = client.table("entrevistas_candidato").select("*, etapas_entrevista!entrevistas_candidato_etapa_id_fkey!inner(vaga_id, ordem, titulo, responsavel_papel)").eq("id", entrevista_id).eq("tenant_id", tenant_id).limit(1).execute()
     if not entrevista_atual.data:
         logger.warning(f"Entrevista {entrevista_id} não encontrada para avançar.")
         return

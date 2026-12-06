@@ -24,7 +24,7 @@ def excluir_beneficio(beneficio_id):
 
 def get_beneficios_da_vaga(vaga_id):
     """[{id, nome}] da vaga, pelo vínculo vaga_beneficios (sem filtro de empresa: o chamador já validou a vaga)."""
-    linhas = supabase_select("vaga_beneficios", columns="beneficios(id,nome)", filters={"vaga_id": vaga_id}).data or []
+    linhas = supabase_select("vaga_beneficios", columns="beneficios!vaga_beneficios_beneficio_id_fkey(id,nome)", filters={"vaga_id": vaga_id}).data or []
     return sorted((l["beneficios"] for l in linhas if l.get("beneficios")), key=lambda b: b["nome"].lower())
 
 

@@ -689,3 +689,36 @@ def test_solicitacao_com_data_em_branco(app, empresa):
     with app.test_request_context():
         g.usuario = {"tenant_id": empresa["tenant"], "id": empresa["usuario"]}
         assert criar_solicitacao({"titulo": "S", "tipo_solicitacao": "aumento_quadro", "previsao_inicio": ""})
+
+
+@pytest.fixture
+def migration_019(banco, migration_018):
+    try:
+        banco.table("vaga_beneficios").select("tenant_id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/019_integridade_por_empresa.sql ({str(e)[:60]})")
+
+
+def test_banco_recusa_vinculo_entre_empresas(banco, empresa, migration_019):
+    t = empresa["tenant"]
+    outro = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
+    try:
+        ficha_alheia = banco.table("fichas_tecnicas").insert({"tenant_id": outro, "titulo": "F"}).execute().data[0]["id"]
+        vaga_alheia = banco.table("vagas").insert({"tenant_id": outro, "titulo": "V"}).execute().data[0]["id"]
+        ben_alheio = banco.table("beneficios").insert({"tenant_id": outro, "nome": "X"}).execute().data[0]["id"]
+        vaga = banco.table("vagas").insert({"tenant_id": t, "titulo": "V"}).execute().data[0]["id"]
+        ben = banco.table("beneficios").insert({"tenant_id": t, "nome": "VR"}).execute().data[0]["id"]
+        cand = banco.table("candidatos").insert({"tenant_id": t, "nome": "M"}).execute().data[0]["id"]
+
+        with pytest.raises(Exception):  # vaga com ficha de outra empresa
+            banco.table("vagas").update({"ficha_tecnica_id": ficha_alheia}).eq("id", vaga).execute()
+        with pytest.raises(Exception):  # candidatura de uma empresa em vaga de outra
+            banco.table("candidaturas").insert({"tenant_id": t, "vaga_id": vaga_alheia, "candidato_id": cand}).execute()
+        with pytest.raises(Exception):  # benefício de outra empresa na vaga (o tenant_id é copiado da vaga)
+            banco.table("vaga_beneficios").insert({"vaga_id": vaga, "beneficio_id": ben_alheio}).execute()
+
+        # o caminho certo continua funcionando e o tenant_id vem sozinho
+        ok = banco.table("vaga_beneficios").insert({"vaga_id": vaga, "beneficio_id": ben}).execute().data[0]
+        assert ok["tenant_id"] == t
+    finally:
+        banco.table("tenants").delete().eq("id", outro).execute()
