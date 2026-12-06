@@ -70,6 +70,8 @@ def avaliar(id):
             flash(str(e), "warning")
             return render_template('feedback/avaliar.html', av=av, ciclo=ciclo, colab=colab, dados=request.form, notas=NOTA_ROTULO, tipos=TIPO_ROTULO)
         flash("Avaliação enviada. Obrigado!", "success")
+        if av["tipo"] == "gestor":  # agora o gestor já pode ler a autoavaliação dessa pessoa
+            return redirect(url_for('feedback.ver_resultado', ciclo_id=ciclo["id"], colaborador_id=colab["id"]))
         return redirect(url_for('feedback.inicio'))
     return render_template('feedback/avaliar.html', av=av, ciclo=ciclo, colab=colab, dados={}, notas=NOTA_ROTULO, tipos=TIPO_ROTULO)
 
