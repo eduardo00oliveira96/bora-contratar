@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}
+{% block title %}Agendar 1:1 | Bora Contratar{% endblock %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+{% set rotulo = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1' %}
+<div class="max-w-xl mx-auto">
+    <a href="{{ url_for('colaborador.detalhe', id=colab.id) }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar para {{ colab.nome }}</a>
+    <form method="POST" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">Agendar 1:1 com {{ colab.nome }}</h1>
+        {% if not colab.usuario_id %}<p class="text-sm text-amber-700 dark:text-amber-300">Este colaborador ainda não tem acesso ao sistema, então não verá o 1:1 nem poderá sugerir pauta.</p>{% endif %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label for="data" class="{{ rotulo }}">Data *</label><input id="data" name="data" type="date" required value="{{ dados.get('data') or '' }}" class="{{ input }}"></div>
+            <div><label for="hora" class="{{ rotulo }}">Horário</label><input id="hora" name="hora" type="time" value="{{ dados.get('hora') or '' }}" class="{{ input }}"></div>
+        </div>
+        <div><label for="pauta" class="{{ rotulo }}">Pauta <span class="text-slate-400 font-normal">(os dois podem editar até o 1:1 acontecer)</span></label>
+            <textarea id="pauta" name="pauta" rows="5" maxlength="3000" class="{{ input }}">{{ dados.get('pauta') or '' }}</textarea></div>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700">Agendar</button>
+    </form>
+</div>
+{% endblock %}

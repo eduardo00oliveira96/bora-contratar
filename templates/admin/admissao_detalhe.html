@@ -69,6 +69,7 @@
             </form>
             {% elif adm.status == 'concluida' %}
             <p class="text-sm text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check mr-1"></i> Admissão concluída{% if adm.concluida_em %} em {{ adm.concluida_em[8:10] }}/{{ adm.concluida_em[5:7] }}/{{ adm.concluida_em[:4] }}{% endif %}.</p>
+            {% if colaborador %}<a href="{{ url_for('colaborador.detalhe', id=colaborador.id) }}" class="inline-flex items-center mt-2 text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"><i class="fa-solid fa-user-check mr-1"></i> Ver colaborador</a>{% endif %}
             {% endif %}
 
             {% if adm.status != 'concluida' %}

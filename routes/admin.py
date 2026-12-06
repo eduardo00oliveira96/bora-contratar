@@ -50,6 +50,8 @@ def dashboard():
     usuario = g.usuario
     papel = usuario.get("papel")
     usuario_id = usuario.get("id")
+    if papel == "colaborador":
+        return redirect(url_for('espaco.inicio'))
 
     vagas = get_all_vagas(papel=papel, usuario_id=usuario_id)
 

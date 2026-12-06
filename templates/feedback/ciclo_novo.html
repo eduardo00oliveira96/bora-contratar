@@ -1,0 +1,18 @@
+{% extends "admin_base.html" %}
+{% block title %}Novo ciclo | Bora Contratar{% endblock %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+{% set rotulo = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1' %}
+<div class="max-w-xl mx-auto">
+    <a href="{{ url_for('feedback.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar</a>
+    <form method="POST" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">Novo ciclo de feedback</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Entram todos os colaboradores ativos agora: quem tem acesso ao sistema faz a autoavaliação, e o gestor de cada um avalia. Quem for cadastrado depois fica de fora deste ciclo.</p>
+        <div><label for="titulo" class="{{ rotulo }}">Título *</label><input id="titulo" name="titulo" type="text" required maxlength="150" value="{{ dados.get('titulo') or '' }}" placeholder="Ex.: Ciclo 2027.1" class="{{ input }}"></div>
+        <div><label for="prazo" class="{{ rotulo }}">Prazo para responder *</label><input id="prazo" name="prazo" type="date" required value="{{ dados.get('prazo') or '' }}" class="{{ input }}"></div>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700">Abrir ciclo</button>
+    </form>
+</div>
+{% endblock %}

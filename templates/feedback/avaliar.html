@@ -1,0 +1,33 @@
+{% extends "admin_base.html" %}
+{% block title %}{{ tipos[av.tipo] }} | Bora Contratar{% endblock %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+{% set rotulo = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1' %}
+<div class="max-w-2xl mx-auto">
+    <a href="{{ url_for('feedback.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar</a>
+    <form method="POST" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-5">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 dark:text-white">{{ tipos[av.tipo] }}{% if av.tipo == 'gestor' %}: {{ colab.nome }}{% endif %}</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400">{{ ciclo.titulo }}{% if av.tipo == 'gestor' %} · O colaborador lê este texto quando o RH encerrar o ciclo. Seja claro e respeitoso.{% else %} · Seu gestor lê sua autoavaliação só depois de enviar a dele.{% endif %}</p>
+        </div>
+        {% if av.status == 'enviada' or ciclo.status != 'aberto' %}
+        <p class="text-sm text-amber-700 dark:text-amber-300">{{ 'Esta avaliação já foi enviada.' if av.status == 'enviada' else 'Este ciclo foi encerrado.' }}</p>
+        {% else %}
+        <fieldset>
+            <legend class="{{ rotulo }}">Avaliação geral *</legend>
+            <div class="space-y-1">
+                {% for n, txt in notas.items() %}
+                <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="radio" name="nota" value="{{ n }}" required {{ 'checked' if dados.get('nota') == n|string }}> {{ n }} · {{ txt }}</label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <div><label for="pontos_fortes" class="{{ rotulo }}">Pontos fortes</label><textarea id="pontos_fortes" name="pontos_fortes" rows="4" maxlength="3000" class="{{ input }}">{{ dados.get('pontos_fortes') or '' }}</textarea></div>
+        <div><label for="a_desenvolver" class="{{ rotulo }}">O que pode evoluir</label><textarea id="a_desenvolver" name="a_desenvolver" rows="4" maxlength="3000" class="{{ input }}">{{ dados.get('a_desenvolver') or '' }}</textarea></div>
+        <div><label for="comentario" class="{{ rotulo }}">Comentário final</label><textarea id="comentario" name="comentario" rows="3" maxlength="3000" class="{{ input }}">{{ dados.get('comentario') or '' }}</textarea></div>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700" onclick="return confirm('Enviar a avaliação? Depois de enviada não dá para alterar.');">Enviar avaliação</button>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}

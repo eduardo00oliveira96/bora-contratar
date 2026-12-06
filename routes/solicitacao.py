@@ -97,6 +97,8 @@ def nova():
 @login_required
 def detalhes(id):
     usuario = g.usuario
+    if usuario.get("papel") not in ("admin", "rh", "superadmin", "gestor", "aprovador"):
+        return redirect(url_for('admin.dashboard'))
     vaga = get_vaga_by_id(str(id))
     if not vaga:
         flash("Solicitação não encontrada.", "error")

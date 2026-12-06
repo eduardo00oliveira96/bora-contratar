@@ -765,3 +765,667 @@ def test_contratar_leva_para_a_ficha_com_a_admissao(app, banco, empresa):
     assert r.status_code == 302 and r.headers["Location"].endswith(f"/admin/candidato/{cdt}")
     assert r2.get_json()["redirect"].endswith(f"/admin/candidato/{cdt2}")
     assert _status(banco, cdt)["status"] == "Contratado" and _status(banco, cdt2)["status"] == "Contratado"
+
+
+@pytest.fixture
+def migration_021(banco):
+    try:
+        banco.table("colaboradores").select("id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/021_colaboradores.sql ({str(e)[:60]})")
+
+
+def _usuario(banco, tenant, nome, papel):
+    return banco.table("usuarios").insert({"tenant_id": tenant, "nome": nome, "email": f"{secrets.token_hex(3)}@x.com", "papel": papel}).execute().data[0]["id"]
+
+
+def test_concluir_admissao_cria_colaborador(banco, empresa, migration_016, migration_021):
+    from models.admissao import concluir
+    from models.colaborador import criar_da_admissao
+
+    t = empresa["tenant"]
+    vaga, cdt, _ = _candidatura(banco, empresa, "Contratado")
+    gestor = _usuario(banco, t, "Gestor", "gestor")
+    banco.table("vagas").update({"gestor_owner_id": gestor, "titulo": "Analista"}).eq("id", vaga).execute()
+    adm = banco.table("admissoes").insert({"tenant_id": t, "candidatura_id": cdt, "token_hash": secrets.token_hex(16),
+                                           "expira_em": "2099-01-01T00:00:00+00:00", "status": "enviada_ao_rh"}).execute().data[0]
+    concluir(adm)
+    colab = banco.table("colaboradores").select("*").eq("candidatura_id", cdt).execute().data
+    assert len(colab) == 1
+    assert (colab[0]["nome"], colab[0]["cargo"], colab[0]["gestor_id"], colab[0]["vaga_id"]) == ("Maria", "Analista", gestor, vaga)
+    assert criar_da_admissao(adm)["id"] == colab[0]["id"]  # idempotente: não duplica
+    assert len(banco.table("colaboradores").select("id").eq("candidatura_id", cdt).execute().data) == 1
+
+
+def test_gestor_so_ve_o_proprio_time(app, banco, empresa, migration_021):
+    t = empresa["tenant"]
+    g1, g2 = _usuario(banco, t, "Gestor Um", "gestor"), _usuario(banco, t, "Gestor Dois", "gestor")
+    c1 = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Do Um", "gestor_id": g1}).execute().data[0]["id"]
+    c2 = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Do Dois", "gestor_id": g2}).execute().data[0]["id"]
+
+    def abrir(uid, papel):
+        cli = app.test_client()
+        with cli.session_transaction() as s:
+            s["revalidado_em"] = time.time()
+            s["user"] = {"id": uid, "tenant_id": t, "nome": "U", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+        return cli
+
+    gestor = abrir(g1, "gestor")
+    pagina = gestor.get("/admin/colaboradores/").get_data(as_text=True)
+    assert "Do Um" in pagina and "Do Dois" not in pagina
+    assert gestor.get(f"/admin/colaboradores/{c1}").status_code == 200
+    assert gestor.get(f"/admin/colaboradores/{c2}").status_code == 404
+    assert gestor.get("/admin/colaboradores/novo").status_code == 302  # só o RH cadastra
+
+    rh = abrir(empresa["usuario"], "rh").get("/admin/colaboradores/").get_data(as_text=True)
+    assert "Do Um" in rh and "Do Dois" in rh
+
+
+def test_colaborador_desligar_reativar_e_gestor_de_outra_empresa(app, banco, empresa, migration_021):
+    from flask import g
+    from models.colaborador import criar_manual, desligar, get_colaborador, reativar
+
+    t = empresa["tenant"]
+    outro = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
+    try:
+        gestor_alheio = _usuario(banco, outro, "Alheio", "gestor")
+        with app.test_request_context():
+            g.usuario = {"tenant_id": t, "id": empresa["usuario"], "papel": "rh"}
+            with pytest.raises(ValueError):
+                criar_manual({"nome": "X", "gestor_id": gestor_alheio})
+            with pytest.raises(ValueError):
+                criar_manual({"nome": "  "})
+            with pytest.raises(ValueError):
+                criar_manual({"nome": "X", "data_inicio": "31/12/2026"})
+            colab = criar_manual({"nome": "Carla", "data_inicio": "2026-01-15"})
+            desligar(colab["id"])
+            assert get_colaborador(colab["id"])["status"] == "desligado"
+            reativar(colab["id"])
+            assert get_colaborador(colab["id"])["status"] == "ativo"
+        with pytest.raises(Exception):  # o banco também recusa, mesmo sem passar pelo código
+            banco.table("colaboradores").insert({"tenant_id": t, "nome": "Y", "gestor_id": gestor_alheio}).execute()
+    finally:
+        banco.table("tenants").delete().eq("id", outro).execute()
+
+
+@pytest.fixture
+def migration_022(banco, migration_021):
+    try:
+        banco.table("colaboradores").select("convite_hash").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/022_acesso_colaborador.sql ({str(e)[:60]})")
+
+
+def test_convite_cria_acesso_do_colaborador(app, banco, empresa, migration_022, monkeypatch):
+    import uuid
+
+    import routes.convite as convite
+
+    t = empresa["tenant"]
+    monkeypatch.setattr(convite, "_criar_auth_user", lambda email, senha: str(uuid.uuid4()))  # sem tocar no Supabase Auth
+    monkeypatch.setattr(convite, "_remover_auth_user", lambda _id: None)
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        sem_email = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Sem Email"}).execute().data[0]["id"]
+        colab = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Ana Souza", "email": f"{secrets.token_hex(3)}@x.com"}).execute().data[0]
+        rh = _entrar(app, empresa)
+
+        rh.post(f"/admin/colaboradores/{sem_email}/convidar")
+        assert banco.table("colaboradores").select("convite_hash").eq("id", sem_email).execute().data[0]["convite_hash"] is None
+
+        pagina = rh.post(f"/admin/colaboradores/{colab['id']}/convidar", data={"dias": 7}).get_data(as_text=True)
+        link = re.search(r'value="https?://[^/]+(/convite/[^"]+)"', pagina).group(1)
+        guardado = banco.table("colaboradores").select("convite_hash").eq("id", colab["id"]).execute().data[0]["convite_hash"]
+        assert guardado and guardado not in link  # só o hash fica no banco
+
+        publico = app.test_client()
+        assert publico.get("/convite/token-que-nao-existe").status_code == 410
+        assert publico.get(link).status_code == 200
+        publico.post(link, data={"senha": "fraca", "confirmar": "fraca"})
+        publico.post(link, data={"senha": "Forte@1234", "confirmar": "Outra@1234"})
+        assert banco.table("colaboradores").select("usuario_id").eq("id", colab["id"]).execute().data[0]["usuario_id"] is None
+        r = publico.post(link, data={"senha": "Forte@1234", "confirmar": "Forte@1234"})
+        assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+
+        linha = banco.table("colaboradores").select("usuario_id,convite_hash").eq("id", colab["id"]).execute().data[0]
+        assert linha["usuario_id"] and linha["convite_hash"] is None
+        usuario = banco.table("usuarios").select("papel,tenant_id,ativo").eq("id", linha["usuario_id"]).execute().data[0]
+        assert usuario == {"papel": "colaborador", "tenant_id": t, "ativo": True}
+        assert publico.get(link).status_code == 410  # uso único
+
+        # logado como colaborador: vai para o espaço e não entra em telas de RH
+        cli = app.test_client()
+        with cli.session_transaction() as s:
+            s["revalidado_em"] = time.time()
+            s["user"] = {"id": linha["usuario_id"], "tenant_id": t, "nome": "Ana", "papel": "colaborador", "ativo": True, "tenants": {"nome": "T"}}
+        assert cli.get("/admin/").headers["Location"].endswith("/espaco/")
+        assert "Ana" in cli.get("/espaco/").get_data(as_text=True)
+        for rota in ("/admin/colaboradores/", "/admin/vagas", "/admin/candidaturas", "/admin/admissao/", "/admin/solicitacoes",
+                     "/admin/beneficios", "/admin/fichas", "/admin/banco-de-talentos", "/admin/empresa/config", "/admin/entrevistas"):
+            assert cli.get(rota).status_code in (302, 403), rota
+        vaga, _, _ = _candidatura(banco, empresa, "Contratado")
+        assert cli.get(f"/solicitacao/{vaga}").headers["Location"].endswith("/admin/")
+
+        # desligar derruba o acesso; reativar devolve
+        from flask import g
+
+        from models.colaborador import desligar, reativar
+        with app.test_request_context():
+            g.usuario = {"tenant_id": t, "id": empresa["usuario"], "papel": "rh"}
+            desligar(colab["id"])
+            assert banco.table("usuarios").select("ativo").eq("id", linha["usuario_id"]).execute().data[0]["ativo"] is False
+            reativar(colab["id"])
+            assert banco.table("usuarios").select("ativo").eq("id", linha["usuario_id"]).execute().data[0]["ativo"] is True
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+
+
+def test_convite_vencido_ou_de_desligado_nao_vale(app, banco, empresa, migration_022):
+    from flask import g
+
+    from models.colaborador import colaborador_do_convite, desligar, gerar_convite
+
+    t = empresa["tenant"]
+    colab = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Bia", "email": "bia@x.com"}).execute().data[0]
+    with app.test_request_context():
+        g.usuario = {"tenant_id": t, "id": empresa["usuario"], "papel": "rh"}
+        token = gerar_convite(colab["id"])
+        assert colaborador_do_convite(token)["id"] == colab["id"]
+        assert gerar_convite(colab["id"]) != token and colaborador_do_convite(token) is None  # novo convite invalida o anterior
+        token = gerar_convite(colab["id"])
+        banco.table("colaboradores").update({"convite_expira_em": "2000-01-01T00:00:00+00:00"}).eq("id", colab["id"]).execute()
+        assert colaborador_do_convite(token) is None
+        token = gerar_convite(colab["id"])
+        desligar(colab["id"])
+        assert colaborador_do_convite(token) is None
+
+
+@pytest.fixture
+def migration_023(banco, migration_022):
+    try:
+        banco.table("mural_posts").select("id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/023_mural.sql ({str(e)[:60]})")
+
+
+def test_mural_rh_publica_colaborador_comenta_e_curte(app, banco, empresa, migration_023):
+    t = empresa["tenant"]
+    col = _usuario(banco, t, "Colab Um", "colaborador")
+    col2 = _usuario(banco, t, "Colab Dois", "colaborador")
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        def entrar(uid, papel):
+            cli = app.test_client()
+            with cli.session_transaction() as s:
+                s["revalidado_em"] = time.time()
+                s["user"] = {"id": uid, "tenant_id": t, "nome": "Fulano", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+            return cli
+
+        rh, c1, c2 = entrar(empresa["usuario"], "rh"), entrar(col, "colaborador"), entrar(col2, "colaborador")
+        # só o RH publica; evento exige data
+        assert c1.post("/mural/novo", data={"titulo": "Hack"}).status_code == 302
+        assert banco.table("mural_posts").select("id").eq("tenant_id", t).execute().data == []
+        rh.post("/mural/novo", data={"titulo": "Festa", "tipo": "evento"})
+        assert banco.table("mural_posts").select("id").eq("tenant_id", t).execute().data == []
+        rh.post("/mural/novo", data={"titulo": "Festa junina", "tipo": "evento", "data_evento": "2027-06-20", "local": "Pátio", "corpo": "Traga um prato"})
+        rh.post("/mural/novo", data={"titulo": "Aviso <b>geral</b>", "fixado": "1"})
+        posts = banco.table("mural_posts").select("*").eq("tenant_id", t).execute().data
+        evento = next(p for p in posts if p["tipo"] == "evento")
+        pagina = c1.get("/espaco/").get_data(as_text=True)
+        assert "Festa junina" in pagina and "Pátio" in pagina and "&lt;b&gt;geral" in pagina
+        assert pagina.index("Aviso") < pagina.index("Festa junina")  # fixado primeiro
+        assert c1.get(f"/mural/{evento['id']}/editar").status_code == 302  # colaborador não edita
+
+        # curtir alterna; comentar e responder (resposta de resposta vira irmã)
+        c1.post(f"/mural/{evento['id']}/curtir")
+        c2.post(f"/mural/{evento['id']}/curtir")
+        assert len(banco.table("mural_curtidas").select("*").eq("post_id", evento["id"]).execute().data) == 2
+        c2.post(f"/mural/{evento['id']}/curtir")
+        assert len(banco.table("mural_curtidas").select("*").eq("post_id", evento["id"]).execute().data) == 1
+        c1.post(f"/mural/{evento['id']}/comentar", data={"corpo": "Vou!"})
+        c1.post(f"/mural/{evento['id']}/comentar", data={"corpo": "   "})
+        raiz = banco.table("mural_comentarios").select("*").eq("post_id", evento["id"]).execute().data
+        assert len(raiz) == 1
+        c2.post(f"/mural/{evento['id']}/comentar", data={"corpo": "Eu também", "parent_id": raiz[0]["id"]})
+        resp = next(c for c in banco.table("mural_comentarios").select("*").eq("post_id", evento["id"]).execute().data if c["corpo"] == "Eu também")
+        rh.post(f"/mural/{evento['id']}/comentar", data={"corpo": "Bem-vindos", "parent_id": resp["id"]})
+        filhos = banco.table("mural_comentarios").select("parent_id,corpo").eq("post_id", evento["id"]).execute().data
+        assert {c["corpo"]: c["parent_id"] for c in filhos} == {"Vou!": None, "Eu também": raiz[0]["id"], "Bem-vindos": raiz[0]["id"]}
+        pagina = c2.get("/espaco/").get_data(as_text=True)
+        assert "Vou!" in pagina and "Bem-vindos" in pagina
+
+        # apagar: só o autor ou o RH; apagar o comentário leva as respostas
+        assert c2.post(f"/mural/{evento['id']}/comentarios/{raiz[0]['id']}/remover").status_code == 404
+        assert c1.post(f"/mural/{evento['id']}/comentarios/{raiz[0]['id']}/remover").status_code == 302
+        assert banco.table("mural_comentarios").select("id").eq("post_id", evento["id"]).execute().data == []
+
+        # RH remove do mural; some do feed e não aceita mais interação
+        rh.post(f"/mural/{evento['id']}/arquivar")
+        assert "Festa junina" not in c1.get("/espaco/").get_data(as_text=True)
+        assert c1.post(f"/mural/{evento['id']}/curtir").status_code == 404
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+
+
+def test_mural_nao_vaza_entre_empresas(app, banco, empresa, migration_023):
+    t = empresa["tenant"]
+    outro = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
+    try:
+        alheio = banco.table("mural_posts").insert({"tenant_id": outro, "titulo": "Segredo alheio"}).execute().data[0]["id"]
+        rh = _entrar(app, empresa)
+        assert "Segredo alheio" not in rh.get("/espaco/").get_data(as_text=True)
+        assert rh.get(f"/mural/{alheio}/editar").status_code == 404
+        # o banco também recusa comentário apontando para post de outra empresa
+        with pytest.raises(Exception):
+            banco.table("mural_comentarios").insert({"tenant_id": t, "post_id": alheio, "usuario_id": empresa["usuario"], "corpo": "x"}).execute()
+    finally:
+        banco.table("tenants").delete().eq("id", outro).execute()
+
+
+@pytest.fixture
+def migration_024(banco, migration_023):
+    try:
+        banco.table("mural_votos").select("post_id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/024_mural_interacao.sql ({str(e)[:60]})")
+
+
+def test_mural_enquete_leitura_e_presenca(app, banco, empresa, migration_024):
+    t = empresa["tenant"]
+    col, col2 = _usuario(banco, t, "Colab Um", "colaborador"), _usuario(banco, t, "Colab Dois", "colaborador")
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        def entrar(uid, papel):
+            cli = app.test_client()
+            with cli.session_transaction() as s:
+                s["revalidado_em"] = time.time()
+                s["user"] = {"id": uid, "tenant_id": t, "nome": "Fulano", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+            return cli
+
+        rh, c1, c2 = entrar(empresa["usuario"], "rh"), entrar(col, "colaborador"), entrar(col2, "colaborador")
+        posts = lambda: banco.table("mural_posts").select("*").eq("tenant_id", t).execute().data  # noqa: E731
+
+        # enquete exige 2 a 10 opções (repetidas contam uma vez)
+        rh.post("/mural/novo", data={"titulo": "Sem opções", "tipo": "enquete", "opcoes": "Só uma\nSó uma"})
+        assert posts() == []
+        rh.post("/mural/novo", data={"titulo": "Almoço de sexta", "tipo": "enquete", "opcoes": "Pizza\nChurrasco\n\nSushi", "exige_leitura": "1"})
+        enq = posts()[0]
+        ops = {o["texto"]: o["id"] for o in banco.table("mural_opcoes").select("*").eq("post_id", enq["id"]).execute().data}
+        assert set(ops) == {"Pizza", "Churrasco", "Sushi"}
+
+        # voto único, troca de voto, opção de outra enquete e id inválido são recusados
+        c1.post(f"/mural/{enq['id']}/votar", data={"opcao_id": ops["Pizza"]})
+        c1.post(f"/mural/{enq['id']}/votar", data={"opcao_id": ops["Sushi"]})
+        c2.post(f"/mural/{enq['id']}/votar", data={"opcao_id": ops["Sushi"]})
+        c2.post(f"/mural/{enq['id']}/votar", data={"opcao_id": "lixo"})
+        votos = banco.table("mural_votos").select("usuario_id,opcao_id").eq("post_id", enq["id"]).execute().data
+        assert sorted(v["opcao_id"] for v in votos) == sorted([ops["Sushi"], ops["Sushi"]])
+        pagina = c1.get("/espaco/").get_data(as_text=True)
+        assert "100%" in pagina and "2 votos" in pagina
+        with pytest.raises(Exception):  # o banco também recusa opção que não é desta enquete
+            outra = banco.table("mural_posts").insert({"tenant_id": t, "titulo": "Outra", "tipo": "enquete"}).execute().data[0]["id"]
+            banco.table("mural_votos").insert({"tenant_id": t, "post_id": outra, "usuario_id": col, "opcao_id": ops["Pizza"]}).execute()
+
+        # enquete encerrada não recebe voto
+        banco.table("mural_posts").update({"encerra_em": "2000-01-01"}).eq("id", enq["id"]).execute()
+        c2.post(f"/mural/{enq['id']}/votar", data={"opcao_id": ops["Pizza"]})
+        assert len(banco.table("mural_votos").select("*").eq("post_id", enq["id"]).eq("opcao_id", ops["Pizza"]).execute().data) == 0
+        # editar não mexe nas opções nem troca o tipo
+        rh.post(f"/mural/{enq['id']}/editar", data={"titulo": "Almoço!", "tipo": "aviso", "opcoes": "X\nY", "exige_leitura": "1"})
+        assert banco.table("mural_posts").select("tipo,titulo").eq("id", enq["id"]).execute().data[0] == {"tipo": "enquete", "titulo": "Almoço!"}
+        assert len(banco.table("mural_opcoes").select("id").eq("post_id", enq["id"]).execute().data) == 3
+
+        # confirmação de leitura: o colaborador confirma, o RH vê quem falta
+        assert "Li e estou ciente" in c1.get("/espaco/").get_data(as_text=True)
+        c1.post(f"/mural/{enq['id']}/ler")
+        c1.post(f"/mural/{enq['id']}/ler")  # repetir não duplica nem erra
+        assert len(banco.table("mural_leituras").select("*").eq("post_id", enq["id"]).execute().data) == 1
+        assert "Leitura confirmada" in c1.get("/espaco/").get_data(as_text=True)
+        rh_pag = rh.get("/espaco/").get_data(as_text=True)
+        assert "1 de 2 colaboradores" in rh_pag and "Colab Dois" in rh_pag
+        assert "colaboradores confirmaram" not in c2.get("/espaco/").get_data(as_text=True)  # contagem é do RH
+
+        # presença: só em evento, uma resposta por pessoa
+        rh.post("/mural/novo", data={"titulo": "Festa", "tipo": "evento", "data_evento": "2027-06-20"})
+        ev = next(p for p in posts() if p["tipo"] == "evento")
+        c1.post(f"/mural/{ev['id']}/presenca", data={"resposta": "vou"})
+        c1.post(f"/mural/{ev['id']}/presenca", data={"resposta": "talvez"})
+        c2.post(f"/mural/{ev['id']}/presenca", data={"resposta": "invalida"})
+        c2.post(f"/mural/{enq['id']}/presenca", data={"resposta": "vou"})  # enquete não tem presença
+        pres = banco.table("mural_presencas").select("post_id,resposta").execute().data
+        assert [(p["post_id"], p["resposta"]) for p in pres if p["post_id"] in (ev["id"], enq["id"])] == [(ev["id"], "talvez")]
+        assert "Colab Um" in rh.get("/espaco/").get_data(as_text=True)
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+
+
+@pytest.fixture
+def migration_025(banco, migration_024):
+    try:
+        banco.table("mural_arquivos").select("id").limit(1).execute()
+        banco.table("colaboradores").select("data_nascimento").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/025_mural_midia_e_datas.sql ({str(e)[:60]})")
+
+
+def test_mural_imagens_e_anexos(app, banco, empresa, migration_025):
+    from services import upload_mural
+
+    t = empresa["tenant"]
+    col = _usuario(banco, t, "Colab", "colaborador")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+    pdf = b"%PDF-1.4 teste"
+    app.config["WTF_CSRF_ENABLED"] = False
+    caminhos = []
+    try:
+        def entrar(uid, papel):
+            cli = app.test_client()
+            with cli.session_transaction() as s:
+                s["revalidado_em"] = time.time()
+                s["user"] = {"id": uid, "tenant_id": t, "nome": "Fulano", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+            return cli
+
+        rh, c1 = entrar(empresa["usuario"], "rh"), entrar(col, "colaborador")
+        rh.post("/mural/novo", content_type="multipart/form-data", data={
+            "titulo": "Com anexos",
+            "arquivos": [(io.BytesIO(png), "foto.png"), (io.BytesIO(pdf), "regras.pdf"),
+                         (io.BytesIO(b"MZ executavel"), "virus.png"), (io.BytesIO(b"texto"), "nota.txt")]})
+        post = banco.table("mural_posts").select("id").eq("tenant_id", t).execute().data[0]
+        arqs = banco.table("mural_arquivos").select("*").eq("post_id", post["id"]).execute().data
+        caminhos = [a["caminho"] for a in arqs]
+        assert sorted((a["nome"], a["mime"]) for a in arqs) == [("foto.png", "image/png"), ("regras.pdf", "application/pdf")]  # vale o conteúdo, não o nome
+        assert all(a["caminho"].startswith(f"{t}/{post['id']}/") and "foto" not in a["caminho"] for a in arqs)
+
+        pagina = c1.get("/espaco/").get_data(as_text=True)
+        assert "regras.pdf" in pagina and 'alt="foto.png"' in pagina
+        img = next(a for a in arqs if a["mime"] == "image/png")
+        r = c1.get(f"/mural/{post['id']}/arquivos/{img['id']}")
+        assert r.status_code == 302 and "/mural/" in r.headers["Location"]
+        assert upload_mural.url_assinada(img["caminho"], "outra-empresa") is None  # nunca assina caminho de outra empresa
+
+        # limite por publicação: já há 2, cabem só mais 2 das 3 enviadas
+        rh.post(f"/mural/{post['id']}/editar", content_type="multipart/form-data", data={
+            "titulo": "Com anexos", "arquivos": [(io.BytesIO(png + bytes([i])), f"x{i}.png") for i in range(3)]})
+        assert len(banco.table("mural_arquivos").select("id").eq("post_id", post["id"]).execute().data) == 4
+        caminhos = [a["caminho"] for a in banco.table("mural_arquivos").select("caminho").eq("post_id", post["id"]).execute().data]
+
+        # só o RH remove; some do banco e do armazenamento
+        assert c1.post(f"/mural/{post['id']}/arquivos/{img['id']}/remover").status_code == 302
+        assert banco.table("mural_arquivos").select("id").eq("id", img["id"]).execute().data
+        rh.post(f"/mural/{post['id']}/arquivos/{img['id']}/remover")
+        assert not banco.table("mural_arquivos").select("id").eq("id", img["id"]).execute().data
+        assert rh.get(f"/mural/{post['id']}/arquivos/{img['id']}").status_code == 404
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+        upload_mural.apagar(caminhos)
+
+
+def test_mural_aniversarios_e_tempo_de_casa(app, banco, empresa, migration_025):
+    from datetime import date
+
+    t = empresa["tenant"]
+    hoje = date.today()
+    outro_mes = date(hoje.year - 5, hoje.month % 12 + 1, 10).isoformat()
+    banco.table("colaboradores").insert([
+        {"tenant_id": t, "status": "ativo", "nome": "Aniversariante Do Mes", "data_nascimento": date(1990, hoje.month, 15).isoformat(), "data_inicio": outro_mes},
+        {"tenant_id": t, "status": "ativo", "nome": "Tres Anos De Casa", "data_nascimento": outro_mes, "data_inicio": date(hoje.year - 3, hoje.month, 5).isoformat()},
+        {"tenant_id": t, "status": "ativo", "nome": "Entrou Este Ano", "data_inicio": date(hoje.year, hoje.month, 2).isoformat()},
+        {"tenant_id": t, "nome": "Desligado Ex", "data_nascimento": date(1985, hoje.month, 1).isoformat(), "status": "desligado"},
+    ]).execute()
+    pagina = _entrar(app, empresa).get("/espaco/").get_data(as_text=True)
+    assert f"15/{hoje.month:02d} · Aniversariante Do Mes" in pagina
+    assert "1990" not in pagina  # o ano de nascimento não vai para o mural
+    assert f"05/{hoje.month:02d} · Tres Anos De Casa · 3 anos" in pagina
+    assert "Entrou Este Ano" not in pagina and "Desligado Ex" not in pagina
+
+
+@pytest.fixture
+def migration_026(banco, migration_025):
+    try:
+        banco.table("reunioes").select("id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/026_reunioes_1a1.sql ({str(e)[:60]})")
+
+
+def test_reunioes_1a1_permissoes_e_privacidade(app, banco, empresa, migration_026):
+    t = empresa["tenant"]
+    gest, outro_gest = _usuario(banco, t, "Gestora", "gestor"), _usuario(banco, t, "Outro Gestor", "gestor")
+    u_col, u_col2 = _usuario(banco, t, "Colab", "colaborador"), _usuario(banco, t, "Colab Dois", "colaborador")
+    c1 = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Colab", "gestor_id": gest, "usuario_id": u_col, "status": "ativo"}).execute().data[0]["id"]
+    c2 = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Colab Dois", "gestor_id": outro_gest, "usuario_id": u_col2, "status": "ativo"}).execute().data[0]["id"]
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        def entrar(uid, papel):
+            cli = app.test_client()
+            with cli.session_transaction() as s:
+                s["revalidado_em"] = time.time()
+                s["user"] = {"id": uid, "tenant_id": t, "nome": "Fulano", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+            return cli
+
+        rh, g1, g2, k1, k2 = (entrar(empresa["usuario"], "rh"), entrar(gest, "gestor"), entrar(outro_gest, "gestor"),
+                              entrar(u_col, "colaborador"), entrar(u_col2, "colaborador"))
+        reunioes = lambda cid: banco.table("reunioes").select("*").eq("colaborador_id", cid).execute().data  # noqa: E731
+
+        # agendar: só o gestor do colaborador (ou o RH); colaborador e gestor de outro time não
+        assert k1.post(f"/reunioes/nova/{c1}", data={"data": "2027-03-10"}).status_code == 302
+        assert g2.get(f"/reunioes/nova/{c1}").status_code == 404
+        g1.post(f"/reunioes/nova/{c1}", data={"data": "10/03/2027"})
+        g1.post(f"/reunioes/nova/{c1}", data={"data": "2027-03-10", "hora": "25:99"})
+        assert reunioes(c1) == []
+        g1.post(f"/reunioes/nova/{c1}", data={"data": "2027-03-10", "hora": "14:30", "pauta": "Carreira"})
+        r = reunioes(c1)[0]
+        assert (r["gestor_id"], r["hora"][:5], r["status"]) == (gest, "14:30", "agendada")
+        url = f"/reunioes/{r['id']}"
+
+        # quem participa abre; o resto recebe 404
+        assert g1.get(url).status_code == 200 and k1.get(url).status_code == 200 and rh.get(url).status_code == 200
+        assert g2.get(url).status_code == 404 and k2.get(url).status_code == 404
+
+        # a pauta é dos dois; colaborador não conclui, não cancela, não reagenda; RH só lê
+        k1.post(f"{url}/pauta", data={"pauta": "Carreira\nFérias"})
+        assert reunioes(c1)[0]["pauta"].endswith("Férias")
+        assert k1.post(f"{url}/concluir", data={"notas": "x"}).status_code == 404
+        assert k1.post(f"{url}/cancelar").status_code == 404
+        assert rh.post(f"{url}/pauta", data={"pauta": "RH mexeu"}).status_code == 404
+        assert reunioes(c1)[0]["status"] == "agendada" and "RH mexeu" not in reunioes(c1)[0]["pauta"]
+
+        # ações combinadas: ambos criam e marcam; só o gestor remove
+        k1.post(f"{url}/acoes", data={"texto": "Enviar relatório", "responsavel": "colaborador"})
+        k1.post(f"{url}/acoes", data={"texto": "", "responsavel": "colaborador"})
+        g1.post(f"{url}/acoes", data={"texto": "Rever salário", "responsavel": "outro"})
+        acoes = banco.table("reuniao_acoes").select("*").eq("reuniao_id", r["id"]).execute().data
+        assert [a["texto"] for a in acoes] == ["Enviar relatório"]
+        k1.post(f"{url}/acoes/{acoes[0]['id']}/alternar")
+        assert banco.table("reuniao_acoes").select("concluida").eq("id", acoes[0]["id"]).execute().data[0]["concluida"] is True
+        assert k1.post(f"{url}/acoes/{acoes[0]['id']}/remover").status_code == 404
+
+        # concluir: notas privadas só aparecem para o gestor da reunião
+        g1.post(f"{url}/concluir", data={"notas": "Combinamos metas", "notas_privadas": "Preocupação com prazo"})
+        assert reunioes(c1)[0]["status"] == "realizada"
+        assert "Preocupação com prazo" in g1.get(url).get_data(as_text=True)
+        for cli in (k1, rh):
+            pag = cli.get(url).get_data(as_text=True)
+            assert "Combinamos metas" in pag and "Preocupação com prazo" not in pag
+        g1.post(f"{url}/cancelar")  # já realizada: não volta atrás
+        assert reunioes(c1)[0]["status"] == "realizada"
+
+        # listas respeitam o time
+        assert "Colab" in g1.get("/reunioes/").get_data(as_text=True)
+        assert url not in g2.get("/reunioes/").get_data(as_text=True) and url not in k2.get("/reunioes/").get_data(as_text=True)
+        assert url in k1.get("/reunioes/").get_data(as_text=True) and url in rh.get("/reunioes/").get_data(as_text=True)
+        # RH agenda em nome do gestor do colaborador
+        rh.post(f"/reunioes/nova/{c2}", data={"data": "2027-04-01"})
+        assert reunioes(c2)[0]["gestor_id"] == outro_gest
+        # o banco recusa 1:1 apontando para colaborador de outra empresa
+        outra = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
+        try:
+            with pytest.raises(Exception):
+                banco.table("reunioes").insert({"tenant_id": outra, "colaborador_id": c1, "data": "2027-01-01"}).execute()
+        finally:
+            banco.table("tenants").delete().eq("id", outra).execute()
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+
+
+@pytest.fixture
+def migration_027(banco, migration_026):
+    try:
+        banco.table("pdis").select("id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/027_pdi.sql ({str(e)[:60]})")
+
+
+def test_pdi_permissoes_metas_e_encerramento(app, banco, empresa, migration_027):
+    t = empresa["tenant"]
+    gest, outro_gest = _usuario(banco, t, "Gestora", "gestor"), _usuario(banco, t, "Outro Gestor", "gestor")
+    u_col, u_col2 = _usuario(banco, t, "Colab", "colaborador"), _usuario(banco, t, "Colab Dois", "colaborador")
+    c1 = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Colab", "gestor_id": gest, "usuario_id": u_col, "status": "ativo"}).execute().data[0]["id"]
+    banco.table("colaboradores").insert({"tenant_id": t, "nome": "Colab Dois", "gestor_id": outro_gest, "usuario_id": u_col2, "status": "ativo"}).execute()
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        def entrar(uid, papel):
+            cli = app.test_client()
+            with cli.session_transaction() as s:
+                s["revalidado_em"] = time.time()
+                s["user"] = {"id": uid, "tenant_id": t, "nome": "Fulano", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+            return cli
+
+        rh, g1, g2, k1, k2 = (entrar(empresa["usuario"], "rh"), entrar(gest, "gestor"), entrar(outro_gest, "gestor"),
+                              entrar(u_col, "colaborador"), entrar(u_col2, "colaborador"))
+        pdis = lambda: banco.table("pdis").select("*").eq("colaborador_id", c1).execute().data  # noqa: E731
+        plano = {"titulo": "Virar pleno", "inicio": "2027-01-01", "fim": "2027-12-31"}
+
+        # criar: só o gestor do colaborador (ou o RH); período coerente; um ativo por vez
+        assert k1.post(f"/pdi/novo/{c1}", data=plano).status_code == 302
+        assert g2.get(f"/pdi/novo/{c1}").status_code == 404
+        g1.post(f"/pdi/novo/{c1}", data={**plano, "fim": "2026-12-31"})
+        g1.post(f"/pdi/novo/{c1}", data={**plano, "titulo": " "})
+        assert pdis() == []
+        g1.post(f"/pdi/novo/{c1}", data=plano)
+        g1.post(f"/pdi/novo/{c1}", data={**plano, "titulo": "Segundo"})
+        assert [p["titulo"] for p in pdis()] == ["Virar pleno"]
+        pdi = pdis()[0]
+        url = f"/pdi/{pdi['id']}"
+        with pytest.raises(Exception):  # o banco também barra dois ativos
+            banco.table("pdis").insert({"tenant_id": t, "colaborador_id": c1, **plano, "titulo": "Outro"}).execute()
+
+        # quem participa abre; o resto recebe 404
+        assert g1.get(url).status_code == 200 and k1.get(url).status_code == 200 and rh.get(url).status_code == 200
+        assert g2.get(url).status_code == 404 and k2.get(url).status_code == 404
+
+        # metas: os dois criam e mudam a situação; só o gestor (ou RH) remove e edita o plano
+        k1.post(f"{url}/metas", data={"titulo": "Curso de SQL", "prazo": "2000-01-01"})
+        g1.post(f"{url}/metas", data={"titulo": "Liderar um projeto"})
+        k1.post(f"{url}/metas", data={"titulo": "  "})
+        metas = {m["titulo"]: m for m in banco.table("pdi_metas").select("*").eq("pdi_id", pdi["id"]).execute().data}
+        assert set(metas) == {"Curso de SQL", "Liderar um projeto"}
+        assert "atrasada" in k1.get(url).get_data(as_text=True)  # prazo vencido e não concluída
+        sql = metas["Curso de SQL"]
+        k1.post(f"{url}/metas/{sql['id']}/situacao", data={"status": "concluida"})
+        k1.post(f"{url}/metas/{metas['Liderar um projeto']['id']}/situacao", data={"status": "invalida"})
+        assert banco.table("pdi_metas").select("status,concluida_em").eq("id", sql["id"]).execute().data[0]["concluida_em"]
+        assert banco.table("pdi_metas").select("status").eq("id", metas["Liderar um projeto"]["id"]).execute().data[0]["status"] == "pendente"
+        assert "50% das metas" in g1.get(url).get_data(as_text=True)
+        assert k1.post(f"{url}/metas/{sql['id']}/remover").status_code == 404
+        assert k1.post(f"{url}/editar", data={**plano, "titulo": "Hack"}).status_code == 404
+        g1.post(f"{url}/editar", data={**plano, "titulo": "Virar pleno em 2027"})
+        assert pdis()[0]["titulo"] == "Virar pleno em 2027"
+
+        # o 1:1 do colaborador aponta para o PDI ativo
+        reuniao = banco.table("reunioes").insert({"tenant_id": t, "colaborador_id": c1, "gestor_id": gest, "data": "2027-03-10"}).execute().data[0]["id"]
+        assert url in k1.get(f"/reunioes/{reuniao}").get_data(as_text=True)
+
+        # lista respeita o time
+        assert url in g1.get("/pdi/").get_data(as_text=True) and url in k1.get("/pdi/").get_data(as_text=True)
+        assert url not in g2.get("/pdi/").get_data(as_text=True) and url not in k2.get("/pdi/").get_data(as_text=True)
+
+        # encerrar: só o gestor; depois ninguém mexe, e um novo plano pode começar
+        assert k1.post(f"{url}/encerrar", data={"resultado": "concluido"}).status_code == 404
+        g1.post(f"{url}/encerrar", data={"resultado": "concluido"})
+        assert pdis()[0]["status"] == "concluido"
+        k1.post(f"{url}/metas", data={"titulo": "Depois de encerrado"})
+        g1.post(f"{url}/metas/{metas['Liderar um projeto']['id']}/remover")
+        assert len(banco.table("pdi_metas").select("id").eq("pdi_id", pdi["id"]).execute().data) == 2
+        g1.post(f"/pdi/novo/{c1}", data={**plano, "titulo": "Próximo ciclo"})
+        assert sorted(p["status"] for p in pdis()) == ["ativo", "concluido"]
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True
+
+
+@pytest.fixture
+def migration_028(banco, migration_027):
+    try:
+        banco.table("feedback_ciclos").select("id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/028_feedback_ciclos.sql ({str(e)[:60]})")
+
+
+def test_feedback_em_ciclos(app, banco, empresa, migration_028):
+    t = empresa["tenant"]
+    gest, outro_gest = _usuario(banco, t, "Gestora", "gestor"), _usuario(banco, t, "Outro Gestor", "gestor")
+    u_col, u_col2 = _usuario(banco, t, "Colab", "colaborador"), _usuario(banco, t, "Colab Dois", "colaborador")
+    c1 = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Colab", "gestor_id": gest, "usuario_id": u_col, "status": "ativo"}).execute().data[0]["id"]
+    banco.table("colaboradores").insert({"tenant_id": t, "nome": "Colab Dois", "gestor_id": outro_gest, "usuario_id": u_col2, "status": "ativo"}).execute()
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        def entrar(uid, papel):
+            cli = app.test_client()
+            with cli.session_transaction() as s:
+                s["revalidado_em"] = time.time()
+                s["user"] = {"id": uid, "tenant_id": t, "nome": "Fulano", "papel": papel, "ativo": True, "tenants": {"nome": "T"}}
+            return cli
+
+        rh, g1, g2, k1, k2 = (entrar(empresa["usuario"], "rh"), entrar(gest, "gestor"), entrar(outro_gest, "gestor"),
+                              entrar(u_col, "colaborador"), entrar(u_col2, "colaborador"))
+        avs = lambda: banco.table("feedback_avaliacoes").select("*").eq("colaborador_id", c1).execute().data  # noqa: E731
+        achar = lambda tipo: next(a for a in avs() if a["tipo"] == tipo)  # noqa: E731
+
+        # só o RH abre ciclo; prazo no passado e título vazio são recusados
+        assert k1.post("/feedback/ciclos/novo", data={"titulo": "X", "prazo": "2099-01-01"}).status_code == 302
+        assert g1.get("/feedback/ciclos/novo").status_code == 302
+        rh.post("/feedback/ciclos/novo", data={"titulo": "Passado", "prazo": "2000-01-01"})
+        rh.post("/feedback/ciclos/novo", data={"titulo": " ", "prazo": "2099-01-01"})
+        assert banco.table("feedback_ciclos").select("id").eq("tenant_id", t).execute().data == []
+        rh.post("/feedback/ciclos/novo", data={"titulo": "Ciclo 2027.1", "prazo": "2099-01-01"})
+        ciclo = banco.table("feedback_ciclos").select("*").eq("tenant_id", t).execute().data[0]
+        assert sorted((a["tipo"], a["avaliador_id"]) for a in avs()) == sorted([("auto", u_col), ("gestor", gest)])
+
+        # cada um vê só o que é seu para responder; o avaliador é o único que abre o formulário
+        assert "Autoavaliação" in k1.get("/feedback/").get_data(as_text=True)
+        assert "Colab" in g1.get("/feedback/").get_data(as_text=True) and "Colab Dois" not in g1.get("/feedback/").get_data(as_text=True)
+        auto, av_g = achar("auto"), achar("gestor")
+        assert k1.get(f"/feedback/avaliacao/{auto['id']}").status_code == 200
+        assert k2.get(f"/feedback/avaliacao/{auto['id']}").status_code == 404 and g2.get(f"/feedback/avaliacao/{av_g['id']}").status_code == 404
+        assert k1.get(f"/feedback/avaliacao/{av_g['id']}").status_code == 404
+
+        # nota obrigatória de 1 a 5
+        k1.post(f"/feedback/avaliacao/{auto['id']}", data={"nota": "9"})
+        k1.post(f"/feedback/avaliacao/{auto['id']}", data={})
+        assert achar("auto")["status"] == "pendente"
+
+        # avaliação cega: o gestor só lê a auto depois de enviar a dele; o colaborador só lê a do gestor com o ciclo encerrado
+        k1.post(f"/feedback/avaliacao/{auto['id']}", data={"nota": "4", "pontos_fortes": "Entrego no prazo", "a_desenvolver": "Delegar"})
+        url = f"/feedback/resultado/{ciclo['id']}/{c1}"
+        assert "Entrego no prazo" not in g1.get(url).get_data(as_text=True)
+        g1.post(f"/feedback/avaliacao/{av_g['id']}", data={"nota": "3", "pontos_fortes": "Boa comunicação segredo-gestor"})
+        assert "Entrego no prazo" in g1.get(url).get_data(as_text=True)
+        assert "segredo-gestor" not in k1.get(url).get_data(as_text=True)
+        k1.post(f"/feedback/avaliacao/{auto['id']}", data={"nota": "1"})  # reenvio é ignorado
+        assert achar("auto")["nota"] == 4
+        assert "Entrego no prazo" in rh.get(url).get_data(as_text=True)
+        assert g2.get(url).status_code == 404 and k2.get(url).status_code == 404
+
+        # quadro do RH e encerramento; depois de encerrado o colaborador lê o resultado
+        assert "Colab Dois" in rh.get(f"/feedback/ciclos/{ciclo['id']}").get_data(as_text=True)
+        assert k1.post(f"/feedback/ciclos/{ciclo['id']}/encerrar").status_code == 302
+        assert banco.table("feedback_ciclos").select("status").eq("id", ciclo["id"]).execute().data[0]["status"] == "aberto"
+        rh.post(f"/feedback/ciclos/{ciclo['id']}/encerrar")
+        assert "segredo-gestor" in k1.get(url).get_data(as_text=True)
+        assert url in k1.get("/feedback/").get_data(as_text=True) and url in g1.get("/feedback/").get_data(as_text=True)
+        assert url not in k2.get("/feedback/").get_data(as_text=True)
+        # ciclo encerrado não recebe mais avaliação
+        c2_av = banco.table("feedback_avaliacoes").select("id,avaliador_id").eq("ciclo_id", ciclo["id"]).eq("status", "pendente").eq("avaliador_id", u_col2).execute().data[0]
+        k2.post(f"/feedback/avaliacao/{c2_av['id']}", data={"nota": "5"})
+        assert banco.table("feedback_avaliacoes").select("status").eq("id", c2_av["id"]).execute().data[0]["status"] == "pendente"
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = True

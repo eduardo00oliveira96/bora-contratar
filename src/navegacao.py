@@ -65,6 +65,27 @@ MENU = (
                  casa=("admissao.modelos_novo", "admissao.modelos_editar")),
         )),
     )),
+    Secao("Pessoas", (
+        Item("Colaboradores", "fa-solid fa-users", "colaborador.listar", GESTAO,
+             casa=("colaborador.novo", "colaborador.detalhe")),
+        Item("Meu time", "fa-solid fa-people-group", "colaborador.listar", ("gestor",),
+             casa=("colaborador.detalhe",)),
+        Item("Mural", "fa-solid fa-bullhorn", "espaco.inicio", (*GESTAO, "gestor"), casa=("mural.novo", "mural.editar")),
+        Item("Reuniões 1:1", "fa-solid fa-comments", "reuniao.listar_reunioes", (*GESTAO, "gestor"),
+             casa=("reuniao.nova", "reuniao.detalhe")),
+        Item("PDI", "fa-solid fa-seedling", "pdi.listar_pdis", (*GESTAO, "gestor"), casa=("pdi.novo", "pdi.detalhe")),
+        Item("Feedback", "fa-solid fa-star-half-stroke", "feedback.inicio", (*GESTAO, "gestor"),
+             casa=("feedback.ciclo_novo", "feedback.ciclo_detalhe", "feedback.avaliar", "feedback.ver_resultado")),
+    )),
+    Secao(None, (
+        Item("Meu espaço", "fa-solid fa-house-user", "espaco.inicio", ("colaborador",),
+             casa=("mural.novo", "mural.editar")),
+        Item("Meus 1:1", "fa-solid fa-comments", "reuniao.listar_reunioes", ("colaborador",),
+             casa=("reuniao.detalhe",)),
+        Item("Meu PDI", "fa-solid fa-seedling", "pdi.listar_pdis", ("colaborador",), casa=("pdi.detalhe",)),
+        Item("Meu feedback", "fa-solid fa-star-half-stroke", "feedback.inicio", ("colaborador",),
+             casa=("feedback.avaliar", "feedback.ver_resultado")),
+    )),
     Secao("Solicitações", (
         Item("Nova solicitação", "fa-solid fa-pen-to-square", "solicitacao.nova",
              ("admin", "rh", "superadmin", "gestor")),
@@ -81,7 +102,7 @@ MENU = (
 
 PAPEIS_ROTULO = {
     "superadmin": "Super Admin", "admin": "Admin", "rh": "RH",
-    "gestor": "Gestor", "aprovador": "Aprovador",
+    "gestor": "Gestor", "aprovador": "Aprovador", "colaborador": "Colaborador",
 }
 
 

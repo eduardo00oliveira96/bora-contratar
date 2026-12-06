@@ -1,0 +1,184 @@
+{% extends "admin_base.html" %}
+{% block title %}Mural | Bora Contratar{% endblock %}
+
+{% macro br(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+{% set card = 'bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors' %}
+{% set cores = {'aviso': 'bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300', 'evento': 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300', 'data': 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300', 'enquete': 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'} %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Olá, {{ g.usuario.nome.split(' ')[0] }}!</h1>
+        <p class="text-slate-500 dark:text-slate-400 text-sm">
+            {% if colab %}{{ colab.cargo or 'Colaborador' }}{% if gestor %} · gestor: {{ gestor.nome }}{% endif %}
+            {% elif g.usuario.papel == 'colaborador' %}Seu cadastro de colaborador não foi encontrado. Fale com o RH.
+            {% else %}Mural da empresa{% endif %}
+        </p>
+    </div>
+    {% if rh %}
+    <a href="{{ url_for('mural.novo') }}" class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700"><i class="fa-solid fa-plus mr-2"></i> Nova publicação</a>
+    {% endif %}
+</div>
+
+{% set meses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'] %}
+{% if datas.aniversariantes or datas.tempo_de_casa %}
+<div class="{{ card }} mb-6">
+    <h2 class="font-bold text-slate-900 dark:text-white text-lg mb-3"><i class="fa-solid fa-cake-candles text-brand-600 mr-2"></i>Em {{ meses[datas.mes - 1] }}</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        {% if datas.aniversariantes %}<div><p class="font-medium text-slate-500 dark:text-slate-400 mb-1">Aniversariantes</p>
+            <ul class="space-y-1">{% for a in datas.aniversariantes %}<li class="text-slate-800 dark:text-slate-200 {{ 'font-bold' if a.dia == datas.hoje }}">{{ '%02d' | format(a.dia) }}/{{ '%02d' | format(datas.mes) }} · {{ a.nome }}{% if a.dia == datas.hoje %} 🎉 hoje!{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+        {% if datas.tempo_de_casa %}<div><p class="font-medium text-slate-500 dark:text-slate-400 mb-1">Tempo de casa</p>
+            <ul class="space-y-1">{% for a in datas.tempo_de_casa %}<li class="text-slate-800 dark:text-slate-200 {{ 'font-bold' if a.dia == datas.hoje }}">{{ '%02d' | format(a.dia) }}/{{ '%02d' | format(datas.mes) }} · {{ a.nome }} · {{ a.anos }} ano{{ '' if a.anos == 1 else 's' }}{% if a.dia == datas.hoje %} 🎉 hoje!{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+<h2 class="font-bold text-slate-900 dark:text-white text-lg mb-3"><i class="fa-solid fa-bullhorn text-brand-600 mr-2"></i>Mural</h2>
+<div class="space-y-4 mb-10">
+    {% for p in posts %}
+    <article id="post-{{ p.id }}" class="{{ card }}">
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-1 text-xs font-semibold rounded-full {{ cores[p.tipo] }}">{{ tipos[p.tipo] }}</span>
+                {% if p.fixado %}<span class="text-xs text-slate-500 dark:text-slate-400"><i class="fa-solid fa-thumbtack mr-1"></i>Fixado</span>{% endif %}
+            </div>
+            {% if rh %}
+            <div class="flex items-center gap-3 text-xs">
+                <a href="{{ url_for('mural.editar', id=p.id) }}" class="text-brand-600 hover:text-brand-700">Editar</a>
+                <form action="{{ url_for('mural.fixar', id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-slate-500 hover:text-slate-700 dark:text-slate-400">{{ 'Desafixar' if p.fixado else 'Fixar' }}</button></form>
+                <form action="{{ url_for('mural.arquivar', id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-red-600 hover:text-red-700" onclick="return confirm('Remover esta publicação do mural?');">Remover</button></form>
+            </div>
+            {% endif %}
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">{{ p.titulo }}</h3>
+        {% if p.data_evento or p.local %}
+        <p class="text-sm text-slate-600 dark:text-slate-300 mt-1">
+            {% if p.data_evento %}<i class="fa-regular fa-calendar mr-1"></i>{{ br(p.data_evento) }}{% endif %}
+            {% if p.local %}<i class="fa-solid fa-location-dot ml-3 mr-1"></i>{{ p.local }}{% endif %}
+        </p>
+        {% endif %}
+        {% if p.corpo %}<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{{ p.corpo }}</p>{% endif %}
+        {% set btn = 'px-3 py-2 text-sm font-medium rounded-lg ' %}
+        {% if p.arquivos %}
+        <div class="mt-4 space-y-2">
+            {% for a in p.arquivos if a.mime.startswith('image/') %}
+            <a href="{{ url_for('mural.arquivo', id=p.id, arquivo_id=a.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('mural.arquivo', id=p.id, arquivo_id=a.id) }}" alt="{{ a.nome }}" loading="lazy" class="max-h-96 rounded-xl border border-slate-200 dark:border-slate-700"></a>
+            {% endfor %}
+            {% for a in p.arquivos if not a.mime.startswith('image/') %}
+            <a href="{{ url_for('mural.arquivo', id=p.id, arquivo_id=a.id) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 mr-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"><i class="fa-solid fa-file-pdf text-red-500"></i>{{ a.nome }}<span class="text-xs text-slate-400">{{ (a.tamanho / 1024) | round | int }} KB</span></a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% if p.tipo == 'enquete' %}
+        <div class="mt-4 space-y-2">
+            {% for o in p.opcoes %}
+            {% if p.encerrada %}
+            <div>
+                <div class="flex justify-between text-sm text-slate-700 dark:text-slate-300"><span>{{ o.texto }}{% if p.meu_voto == o.id %} <i class="fa-solid fa-check text-emerald-600" title="Seu voto"></i>{% endif %}</span><span>{{ o.votos }} · {{ o.pct }}%</span></div>
+                <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div class="h-2 bg-emerald-500" style="width: {{ o.pct }}%"></div></div>
+            </div>
+            {% else %}
+            <form action="{{ url_for('mural.votar_enquete', id=p.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="opcao_id" value="{{ o.id }}">
+                <button type="submit" class="w-full text-left rounded-lg border px-3 py-2 text-sm relative overflow-hidden {{ 'border-emerald-500 text-emerald-700 dark:text-emerald-300' if p.meu_voto == o.id else 'border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:border-emerald-500' }}">
+                    {% if p.meu_voto %}<span class="absolute inset-y-0 left-0 bg-emerald-100/70 dark:bg-emerald-900/30" style="width: {{ o.pct }}%" aria-hidden="true"></span>{% endif %}
+                    <span class="relative flex justify-between"><span>{% if p.meu_voto == o.id %}<i class="fa-solid fa-check mr-1"></i>{% endif %}{{ o.texto }}</span>{% if p.meu_voto %}<span>{{ o.votos }} · {{ o.pct }}%</span>{% endif %}</span>
+                </button>
+            </form>
+            {% endif %}
+            {% endfor %}
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ p.total_votos }} voto{{ '' if p.total_votos == 1 else 's' }}{% if p.encerrada %} · encerrada{% elif p.encerra_em %} · até {{ br(p.encerra_em) }}{% endif %}{% if not p.encerrada and not p.meu_voto %} · vote para ver o resultado{% elif not p.encerrada %} · clique em outra opção para trocar o voto{% endif %}</p>
+        </div>
+        {% endif %}
+        {% if p.tipo == 'evento' %}
+        <div class="mt-4">
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Você vai?</p>
+            <div class="flex flex-wrap gap-2">
+                {% for k, rot in presencas.items() %}
+                <form action="{{ url_for('mural.presenca', id=p.id) }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="resposta" value="{{ k }}">
+                    <button type="submit" aria-pressed="{{ 'true' if p.minha_presenca == k else 'false' }}" class="{{ btn }}{{ 'bg-brand-600 text-white' if p.minha_presenca == k else 'border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700' }}">{{ rot }} · {{ p.presencas[k] }}</button>
+                </form>
+                {% endfor %}
+            </div>
+            {% if rh %}<details class="mt-2 text-xs text-slate-500 dark:text-slate-400"><summary class="cursor-pointer">Quem respondeu</summary>
+                {% for k, rot in presencas.items() %}<p class="mt-1"><b>{{ rot }}:</b> {{ p.presenca_nomes[k] | join(', ') or '-' }}</p>{% endfor %}</details>{% endif %}
+        </div>
+        {% endif %}
+        {% if p.exige_leitura %}
+        <div class="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 text-sm">
+            {% if g.usuario.papel == 'colaborador' %}
+                {% if p.li %}<span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check mr-1"></i> Leitura confirmada</span>
+                {% else %}<form action="{{ url_for('mural.ler', id=p.id) }}" method="POST" class="flex flex-wrap items-center gap-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span class="text-slate-600 dark:text-slate-300">O RH pede a confirmação de leitura.</span><button type="submit" class="{{ btn }}text-white bg-brand-600 hover:bg-brand-700">Li e estou ciente</button></form>{% endif %}
+            {% endif %}
+            {% if rh %}
+            <span class="text-slate-600 dark:text-slate-300"><i class="fa-regular fa-eye mr-1"></i> {{ p.leram }} de {{ p.leram + p.pendentes | length }} colaboradores confirmaram</span>
+            {% if p.pendentes %}<details class="mt-1 text-xs text-slate-500 dark:text-slate-400"><summary class="cursor-pointer">Quem ainda não leu</summary><p class="mt-1">{{ p.pendentes | join(', ') }}</p></details>{% endif %}
+            {% endif %}
+        </div>
+        {% endif %}
+        <p class="mt-3 text-xs text-slate-400">{{ p.autor_nome }} · {{ br(p.created_at) }}</p>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center gap-4 text-sm">
+            <form action="{{ url_for('mural.curtir', id=p.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" aria-pressed="{{ 'true' if p.curti else 'false' }}" class="{{ 'text-brand-600 font-semibold' if p.curti else 'text-slate-500 dark:text-slate-400 hover:text-brand-600' }}"><i class="{{ 'fa-solid' if p.curti else 'fa-regular' }} fa-heart mr-1"></i>{{ 'Curtido' if p.curti else 'Curtir' }}{% if p.curtidas %} · {{ p.curtidas }}{% endif %}</button>
+            </form>
+            <span class="text-slate-500 dark:text-slate-400"><i class="fa-regular fa-comment mr-1"></i>{{ p.total_comentarios }}</span>
+        </div>
+
+        <div class="mt-3 space-y-3">
+            {% for c in p.comentarios %}
+            <div>
+                <div class="text-sm"><b class="text-slate-900 dark:text-white">{{ c.autor_nome }}</b> <span class="text-xs text-slate-400">{{ br(c.created_at) }}</span>
+                    {% if rh or c.usuario_id == g.usuario.id %}<form action="{{ url_for('mural.remover_comentario_post', id=p.id, comentario_id=c.id) }}" method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-500 ml-2" onclick="return confirm('Apagar este comentário e as respostas?');">apagar</button></form>{% endif %}
+                </div>
+                <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{{ c.corpo }}</p>
+                {% for r in c.respostas %}
+                <div class="ml-6 mt-2 pl-3 border-l-2 border-slate-200 dark:border-slate-600">
+                    <div class="text-sm"><b class="text-slate-900 dark:text-white">{{ r.autor_nome }}</b> <span class="text-xs text-slate-400">{{ br(r.created_at) }}</span>
+                        {% if rh or r.usuario_id == g.usuario.id %}<form action="{{ url_for('mural.remover_comentario_post', id=p.id, comentario_id=r.id) }}" method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-500 ml-2" onclick="return confirm('Apagar esta resposta?');">apagar</button></form>{% endif %}
+                    </div>
+                    <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{{ r.corpo }}</p>
+                </div>
+                {% endfor %}
+                <details class="ml-6 mt-1">
+                    <summary class="text-xs text-brand-600 cursor-pointer">Responder</summary>
+                    <form action="{{ url_for('mural.comentar_post', id=p.id) }}" method="POST" class="mt-2 flex gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="parent_id" value="{{ c.id }}">
+                        <input type="text" name="corpo" required maxlength="1000" aria-label="Resposta" placeholder="Escreva uma resposta" class="{{ input }}">
+                        <button type="submit" class="px-3 py-2 text-sm font-medium rounded-lg text-white bg-brand-600 hover:bg-brand-700">Enviar</button>
+                    </form>
+                </details>
+            </div>
+            {% endfor %}
+        </div>
+        <form action="{{ url_for('mural.comentar_post', id=p.id) }}" method="POST" class="mt-3 flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="corpo" required maxlength="1000" aria-label="Comentário" placeholder="Escreva um comentário" class="{{ input }}">
+            <button type="submit" class="px-3 py-2 text-sm font-medium rounded-lg text-white bg-brand-600 hover:bg-brand-700">Comentar</button>
+        </form>
+    </article>
+    {% else %}
+    <div class="{{ card }} text-center text-slate-500 dark:text-slate-400 text-sm">Nenhuma publicação ainda.{% if rh %} Use "Nova publicação" para começar.{% endif %}</div>
+    {% endfor %}
+</div>
+
+{% if g.usuario.papel == 'colaborador' %}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <a href="{{ url_for('reuniao.listar_reunioes') }}" class="{{ card }} block hover:border-brand-500">
+        <h2 class="font-bold text-slate-900 dark:text-white text-lg mb-2"><i class="fa-solid fa-comments text-brand-600 mr-2"></i>Meus 1:1</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Suas reuniões com o gestor, pauta e ações.</p>
+    </a>
+    <a href="{{ url_for('pdi.listar_pdis') }}" class="{{ card }} block hover:border-brand-500">
+        <h2 class="font-bold text-slate-900 dark:text-white text-lg mb-2"><i class="fa-solid fa-seedling text-brand-600 mr-2"></i>Meu PDI</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Suas metas de desenvolvimento e o andamento.</p>
+    </a>
+    <a href="{{ url_for('feedback.inicio') }}" class="{{ card }} block hover:border-brand-500">
+        <h2 class="font-bold text-slate-900 dark:text-white text-lg mb-2"><i class="fa-solid fa-star-half-stroke text-brand-600 mr-2"></i>Meu feedback</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Avaliações para responder e resultados dos ciclos.</p>
+    </a>
+</div>
+{% endif %}
+{% endblock %}
