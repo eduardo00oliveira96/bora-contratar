@@ -1,0 +1,21 @@
+{% extends "admissao/_base.html" %}
+{% block title %}Criar acesso{% endblock %}
+{% block conteudo %}
+<div class="pt-card adm-card">
+  <h1>Olá, {{ colab.nome.split(' ')[0] }}! Crie o seu acesso</h1>
+  <p class="adm-sub">{% if empresa %}{{ empresa.nome }} convidou você para o sistema. {% endif %}Seu login será <b>{{ colab.email }}</b>. Escolha uma senha.</p>
+  <form method="POST" class="pt-form" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="pt-field">
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" name="senha" required minlength="8" autocomplete="new-password" autofocus />
+      <small>Pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo.</small>
+    </div>
+    <div class="pt-field">
+      <label for="confirmar">Repita a senha</label>
+      <input type="password" id="confirmar" name="confirmar" required minlength="8" autocomplete="new-password" />
+    </div>
+    <button type="submit" class="pt-btn pt-btn--full"><span>Criar acesso</span></button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+from models.colaborador import RH
+from models.feedback import (
+    NOTA_ROTULO, TIPO_ROTULO, abrir_avaliacao, avaliacoes_do_ciclo, criar_ciclo, encerrar_ciclo, enviar, get_ciclo,
+    listar_ciclos, pendentes, resultado, resultados,
+)
+from src.decorators import role_required
+
+feedback_bp = Blueprint('feedback', __name__)
+PARTICIPANTES = ('colaborador', 'gestor', *RH)
+
+
+@feedback_bp.route('/')
+@role_required(*PARTICIPANTES)
+def inicio():
+    rh = g.usuario["papel"] in RH
+    return render_template('feedback/inicio.html', ciclos=listar_ciclos() if rh else [], pendentes=pendentes(g.usuario),
+                           resultados=resultados(g.usuario), rh=rh, tipos=TIPO_ROTULO)
+
+
+@feedback_bp.route('/ciclos/novo', methods=['GET', 'POST'])
+@role_required(*RH)
+def ciclo_novo():
+    if request.method == 'POST':
+        try:
+            c = criar_ciclo(g.usuario, request.form)
+        except ValueError as e:
+            flash(str(e), "warning")
+            return render_template('feedback/ciclo_novo.html', dados=request.form)
+        flash("Ciclo aberto. Cada pessoa já tem as suas avaliações em Feedback.", "success")
+        return redirect(url_for('feedback.ciclo_detalhe', id=c["id"]))
+    return render_template('feedback/ciclo_novo.html', dados={})
+
+
+@feedback_bp.route('/ciclos/<uuid:id>')
+@role_required(*RH)
+def ciclo_detalhe(id):
+    ciclo = get_ciclo(str(id))
+    if not ciclo:
+        abort(404)
+    return render_template('feedback/ciclo_detalhe.html', ciclo=ciclo, quadro=avaliacoes_do_ciclo(str(id)))
+
+
+@feedback_bp.route('/ciclos/<uuid:id>/encerrar', methods=['POST'])
+@role_required(*RH)
+def ciclo_encerrar(id):
+    ciclo = get_ciclo(str(id))
+    if not ciclo:
+        abort(404)
+    try:
+        encerrar_ciclo(ciclo)
+        flash("Ciclo encerrado. Os resultados foram liberados.", "success")
+    except ValueError as e:
+        flash(str(e), "warning")
+    return redirect(url_for('feedback.ciclo_detalhe', id=id))
+
+
+@feedback_bp.route('/avaliacao/<uuid:id>', methods=['GET', 'POST'])
+@role_required(*PARTICIPANTES)
+def avaliar(id):
+    achou = abrir_avaliacao(str(id), g.usuario)
+    if not achou:
+        abort(404)  # só o avaliador abre; 404 para os demais
+    av, ciclo, colab = achou
+    if request.method == 'POST':
+        try:
+            enviar(av, ciclo, request.form)
+        except ValueError as e:
+            flash(str(e), "warning")
+            return render_template('feedback/avaliar.html', av=av, ciclo=ciclo, colab=colab, dados=request.form, notas=NOTA_ROTULO, tipos=TIPO_ROTULO)
+        flash("Avaliação enviada. Obrigado!", "success")
+        return redirect(url_for('feedback.inicio'))
+    return render_template('feedback/avaliar.html', av=av, ciclo=ciclo, colab=colab, dados={}, notas=NOTA_ROTULO, tipos=TIPO_ROTULO)
+
+
+@feedback_bp.route('/resultado/<uuid:ciclo_id>/<uuid:colaborador_id>')
+@role_required(*PARTICIPANTES)
+def ver_resultado(ciclo_id, colaborador_id):
+    achou = resultado(str(ciclo_id), str(colaborador_id), g.usuario)
+    if not achou:
+        abort(404)
+    ciclo, colab, auto, gestor = achou
+    return render_template('feedback/resultado.html', ciclo=ciclo, colab=colab, avaliacoes=[("auto", auto), ("gestor", gestor)],
+                           notas=NOTA_ROTULO, tipos=TIPO_ROTULO)

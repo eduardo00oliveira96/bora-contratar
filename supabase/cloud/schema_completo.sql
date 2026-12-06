@@ -683,3 +683,349 @@ ALTER TABLE candidaturas DROP CONSTRAINT IF EXISTS candidaturas_status_check;
 ALTER TABLE candidaturas ADD CONSTRAINT candidaturas_status_check CHECK (status IN (
     'Pendente', 'Avaliado', 'Erro na Avaliação', 'Selecionado', 'Em_Entrevistas',
     'Aprovado_Entrevistas', 'Reprovado', 'Contratado', 'Banco_Talentos'));
+
+-- Colaboradores: quem foi contratado e concluiu a admissão (ou foi cadastrado à mão pelo RH).
+-- O vínculo com recrutamento, vaga, gestor e login é sempre por ID; nome e e-mail são copiados uma vez
+-- porque a admissão/candidatura pode ser apagada depois (LGPD) e o colaborador continua existindo.
+CREATE TABLE IF NOT EXISTS colaboradores (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    candidatura_id uuid REFERENCES candidaturas(id) ON DELETE SET NULL,
+    vaga_id uuid REFERENCES vagas(id) ON DELETE SET NULL,
+    gestor_id uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    usuario_id uuid REFERENCES usuarios(id) ON DELETE SET NULL,   -- login do colaborador (próxima fase)
+    nome text NOT NULL,
+    email text,
+    cargo text,
+    data_inicio date,
+    status text NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'desligado')),
+    desligado_em date,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_colaboradores_candidatura ON colaboradores(candidatura_id) WHERE candidatura_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_colaboradores_usuario ON colaboradores(usuario_id) WHERE usuario_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_colaboradores_tenant ON colaboradores(tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_colaboradores_gestor ON colaboradores(gestor_id);
+CREATE INDEX IF NOT EXISTS idx_colaboradores_vaga ON colaboradores(vaga_id);
+
+ALTER TABLE colaboradores ENABLE ROW LEVEL SECURITY;
+
+-- Integridade por empresa (mesmo padrão da migração 019): o banco recusa apontar para outra empresa.
+-- As chaves simples acima mantêm o ON DELETE SET NULL; estas são adicionais e compostas.
+-- MATCH SIMPLE: coluna nula não é checada, então um colaborador sem gestor/vaga/login continua válido.
+ALTER TABLE colaboradores ADD CONSTRAINT uq_colaboradores_id_tenant UNIQUE (id, tenant_id);
+ALTER TABLE colaboradores ADD CONSTRAINT fk_colaboradores_candidatura_id_tenant
+    FOREIGN KEY (candidatura_id, tenant_id) REFERENCES candidaturas (id, tenant_id);
+ALTER TABLE colaboradores ADD CONSTRAINT fk_colaboradores_vaga_id_tenant
+    FOREIGN KEY (vaga_id, tenant_id) REFERENCES vagas (id, tenant_id);
+ALTER TABLE colaboradores ADD CONSTRAINT fk_colaboradores_gestor_id_tenant
+    FOREIGN KEY (gestor_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE colaboradores ADD CONSTRAINT fk_colaboradores_usuario_id_tenant
+    FOREIGN KEY (usuario_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+
+-- 022_acesso_colaborador
+ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_papel_check;
+ALTER TABLE usuarios ADD CONSTRAINT usuarios_papel_check
+    CHECK (papel IN ('superadmin', 'admin', 'rh', 'gestor', 'aprovador', 'colaborador'));
+ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS convite_hash text;
+ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS convite_expira_em timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_colaboradores_convite ON colaboradores(convite_hash) WHERE convite_hash IS NOT NULL;
+
+-- 023_mural
+-- Se o SQL Editor não aplicar tudo, rode o BLOCO 1 e depois o BLOCO 2.
+
+-- ===== BLOCO 1: tabelas =====
+CREATE TABLE IF NOT EXISTS mural_posts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    autor_id uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    tipo text NOT NULL DEFAULT 'aviso' CHECK (tipo IN ('aviso', 'evento', 'data')),
+    titulo text NOT NULL,
+    corpo text NOT NULL DEFAULT '',
+    data_evento date,
+    local text,
+    fixado boolean NOT NULL DEFAULT false,
+    status text NOT NULL DEFAULT 'publicado' CHECK (status IN ('publicado', 'arquivado')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_mural_posts_id_tenant UNIQUE (id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS idx_mural_posts_feed ON mural_posts(tenant_id, status, fixado DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS mural_comentarios (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    post_id uuid NOT NULL,
+    parent_id uuid,
+    usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    corpo text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_mural_comentarios_id_tenant UNIQUE (id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS idx_mural_comentarios_post ON mural_comentarios(post_id, created_at);
+
+CREATE TABLE IF NOT EXISTS mural_curtidas (
+    post_id uuid NOT NULL,
+    usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, usuario_id)
+);
+
+ALTER TABLE mural_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mural_comentarios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mural_curtidas ENABLE ROW LEVEL SECURITY;
+
+-- ===== BLOCO 2: integridade por empresa (padrão da 019) =====
+ALTER TABLE mural_posts ADD CONSTRAINT fk_mural_posts_autor_tenant
+    FOREIGN KEY (autor_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE mural_comentarios ADD CONSTRAINT fk_mural_comentarios_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE mural_comentarios ADD CONSTRAINT fk_mural_comentarios_parent_tenant
+    FOREIGN KEY (parent_id, tenant_id) REFERENCES mural_comentarios (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE mural_comentarios ADD CONSTRAINT fk_mural_comentarios_usuario_tenant
+    FOREIGN KEY (usuario_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE mural_curtidas ADD CONSTRAINT fk_mural_curtidas_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE mural_curtidas ADD CONSTRAINT fk_mural_curtidas_usuario_tenant
+    FOREIGN KEY (usuario_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+
+-- 024_mural_interacao
+-- Se o SQL Editor não aplicar tudo, rode o BLOCO 1 e depois o BLOCO 2.
+
+-- ===== BLOCO 1: colunas e tabelas =====
+ALTER TABLE mural_posts DROP CONSTRAINT IF EXISTS mural_posts_tipo_check;
+ALTER TABLE mural_posts ADD CONSTRAINT mural_posts_tipo_check CHECK (tipo IN ('aviso', 'evento', 'data', 'enquete'));
+ALTER TABLE mural_posts ADD COLUMN IF NOT EXISTS exige_leitura boolean NOT NULL DEFAULT false;
+ALTER TABLE mural_posts ADD COLUMN IF NOT EXISTS encerra_em date;
+
+CREATE TABLE IF NOT EXISTS mural_opcoes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    post_id uuid NOT NULL,
+    texto text NOT NULL,
+    ordem int NOT NULL DEFAULT 0,
+    CONSTRAINT uq_mural_opcoes_id_post UNIQUE (id, post_id)
+);
+CREATE INDEX IF NOT EXISTS idx_mural_opcoes_post ON mural_opcoes(post_id, ordem);
+
+-- um voto por pessoa e enquete (votar de novo troca o voto)
+CREATE TABLE IF NOT EXISTS mural_votos (
+    post_id uuid NOT NULL,
+    usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    opcao_id uuid NOT NULL,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, usuario_id)
+);
+
+CREATE TABLE IF NOT EXISTS mural_leituras (
+    post_id uuid NOT NULL,
+    usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    lido_em timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, usuario_id)
+);
+
+CREATE TABLE IF NOT EXISTS mural_presencas (
+    post_id uuid NOT NULL,
+    usuario_id uuid NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    resposta text NOT NULL CHECK (resposta IN ('vou', 'talvez', 'nao')),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, usuario_id)
+);
+
+ALTER TABLE mural_opcoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mural_votos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mural_leituras ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mural_presencas ENABLE ROW LEVEL SECURITY;
+
+-- ===== BLOCO 2: integridade por empresa =====
+ALTER TABLE mural_opcoes ADD CONSTRAINT fk_mural_opcoes_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE mural_votos ADD CONSTRAINT fk_mural_votos_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+-- a opção tem de ser desta enquete
+ALTER TABLE mural_votos ADD CONSTRAINT fk_mural_votos_opcao_post
+    FOREIGN KEY (opcao_id, post_id) REFERENCES mural_opcoes (id, post_id) ON DELETE CASCADE;
+ALTER TABLE mural_votos ADD CONSTRAINT fk_mural_votos_usuario_tenant
+    FOREIGN KEY (usuario_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE mural_leituras ADD CONSTRAINT fk_mural_leituras_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE mural_leituras ADD CONSTRAINT fk_mural_leituras_usuario_tenant
+    FOREIGN KEY (usuario_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE mural_presencas ADD CONSTRAINT fk_mural_presencas_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE mural_presencas ADD CONSTRAINT fk_mural_presencas_usuario_tenant
+    FOREIGN KEY (usuario_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+
+-- 025_mural_midia_e_datas
+-- Se o SQL Editor não aplicar tudo, rode o BLOCO 1 e depois o BLOCO 2.
+
+-- ===== BLOCO 1 =====
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('mural', 'mural', false)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS data_nascimento date;
+
+CREATE TABLE IF NOT EXISTS mural_arquivos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    post_id uuid NOT NULL,
+    caminho text NOT NULL,
+    nome text NOT NULL,
+    mime text NOT NULL,
+    tamanho int NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_mural_arquivos_post ON mural_arquivos(post_id, created_at);
+ALTER TABLE mural_arquivos ENABLE ROW LEVEL SECURITY;
+
+-- ===== BLOCO 2 =====
+ALTER TABLE mural_arquivos ADD CONSTRAINT fk_mural_arquivos_post_tenant
+    FOREIGN KEY (post_id, tenant_id) REFERENCES mural_posts (id, tenant_id) ON DELETE CASCADE;
+
+-- 026_reunioes_1a1
+-- Se o SQL Editor não aplicar tudo, rode o BLOCO 1 e depois o BLOCO 2.
+
+-- ===== BLOCO 1 =====
+CREATE TABLE IF NOT EXISTS reunioes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    colaborador_id uuid NOT NULL,
+    gestor_id uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    data date NOT NULL,
+    hora time,
+    status text NOT NULL DEFAULT 'agendada' CHECK (status IN ('agendada', 'realizada', 'cancelada')),
+    pauta text NOT NULL DEFAULT '',
+    notas text NOT NULL DEFAULT '',            -- compartilhadas com o colaborador
+    notas_privadas text NOT NULL DEFAULT '',   -- só o gestor da reunião lê
+    concluida_em timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_reunioes_id_tenant UNIQUE (id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reunioes_colaborador ON reunioes(tenant_id, colaborador_id, data DESC);
+CREATE INDEX IF NOT EXISTS idx_reunioes_gestor ON reunioes(gestor_id, data DESC);
+
+CREATE TABLE IF NOT EXISTS reuniao_acoes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    reuniao_id uuid NOT NULL,
+    texto text NOT NULL,
+    responsavel text NOT NULL CHECK (responsavel IN ('gestor', 'colaborador')),
+    concluida boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_reuniao_acoes_reuniao ON reuniao_acoes(reuniao_id, created_at);
+
+ALTER TABLE reunioes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reuniao_acoes ENABLE ROW LEVEL SECURITY;
+
+-- ===== BLOCO 2: integridade por empresa =====
+ALTER TABLE reunioes ADD CONSTRAINT fk_reunioes_colaborador_tenant
+    FOREIGN KEY (colaborador_id, tenant_id) REFERENCES colaboradores (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE reunioes ADD CONSTRAINT fk_reunioes_gestor_tenant
+    FOREIGN KEY (gestor_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE reuniao_acoes ADD CONSTRAINT fk_reuniao_acoes_reuniao_tenant
+    FOREIGN KEY (reuniao_id, tenant_id) REFERENCES reunioes (id, tenant_id) ON DELETE CASCADE;
+
+-- 027_pdi
+-- Se o SQL Editor não aplicar tudo, rode o BLOCO 1 e depois o BLOCO 2.
+
+-- ===== BLOCO 1 =====
+CREATE TABLE IF NOT EXISTS pdis (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    colaborador_id uuid NOT NULL,
+    titulo text NOT NULL,
+    objetivo text NOT NULL DEFAULT '',
+    inicio date NOT NULL,
+    fim date NOT NULL,
+    status text NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'concluido', 'cancelado')),
+    encerrado_em timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_pdis_periodo CHECK (fim >= inicio),
+    CONSTRAINT uq_pdis_id_tenant UNIQUE (id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS idx_pdis_colaborador ON pdis(tenant_id, colaborador_id, status);
+-- um plano ativo por colaborador (o banco barra dois ao mesmo tempo)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pdis_ativo_por_colaborador ON pdis(colaborador_id) WHERE status = 'ativo';
+
+CREATE TABLE IF NOT EXISTS pdi_metas (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    pdi_id uuid NOT NULL,
+    titulo text NOT NULL,
+    descricao text NOT NULL DEFAULT '',
+    prazo date,
+    status text NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente', 'em_andamento', 'concluida')),
+    criada_por uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    concluida_em timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pdi_metas_pdi ON pdi_metas(pdi_id, created_at);
+
+ALTER TABLE pdis ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pdi_metas ENABLE ROW LEVEL SECURITY;
+
+-- ===== BLOCO 2: integridade por empresa =====
+ALTER TABLE pdis ADD CONSTRAINT fk_pdis_colaborador_tenant
+    FOREIGN KEY (colaborador_id, tenant_id) REFERENCES colaboradores (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE pdi_metas ADD CONSTRAINT fk_pdi_metas_pdi_tenant
+    FOREIGN KEY (pdi_id, tenant_id) REFERENCES pdis (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE pdi_metas ADD CONSTRAINT fk_pdi_metas_criada_por_tenant
+    FOREIGN KEY (criada_por, tenant_id) REFERENCES usuarios (id, tenant_id);
+
+-- 028_feedback_ciclos
+-- Se o SQL Editor não aplicar tudo, rode o BLOCO 1 e depois o BLOCO 2.
+
+-- ===== BLOCO 1 =====
+CREATE TABLE IF NOT EXISTS feedback_ciclos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    titulo text NOT NULL,
+    prazo date NOT NULL,
+    status text NOT NULL DEFAULT 'aberto' CHECK (status IN ('aberto', 'encerrado')),
+    criado_por uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    encerrado_em timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_feedback_ciclos_id_tenant UNIQUE (id, tenant_id)
+);
+
+-- uma linha por avaliação a fazer: 'auto' (o colaborador sobre si) e 'gestor' (o gestor sobre o colaborador)
+CREATE TABLE IF NOT EXISTS feedback_avaliacoes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    ciclo_id uuid NOT NULL,
+    colaborador_id uuid NOT NULL,
+    tipo text NOT NULL CHECK (tipo IN ('auto', 'gestor')),
+    avaliador_id uuid REFERENCES usuarios(id) ON DELETE SET NULL,
+    status text NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente', 'enviada')),
+    nota int CHECK (nota BETWEEN 1 AND 5),
+    pontos_fortes text NOT NULL DEFAULT '',
+    a_desenvolver text NOT NULL DEFAULT '',
+    comentario text NOT NULL DEFAULT '',
+    enviada_em timestamptz,
+    CONSTRAINT uq_feedback_avaliacao UNIQUE (ciclo_id, colaborador_id, tipo)
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_avaliacoes_avaliador ON feedback_avaliacoes(avaliador_id, status);
+CREATE INDEX IF NOT EXISTS idx_feedback_avaliacoes_colaborador ON feedback_avaliacoes(tenant_id, colaborador_id);
+
+ALTER TABLE feedback_ciclos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE feedback_avaliacoes ENABLE ROW LEVEL SECURITY;
+
+-- ===== BLOCO 2: integridade por empresa =====
+ALTER TABLE feedback_ciclos ADD CONSTRAINT fk_feedback_ciclos_criado_por_tenant
+    FOREIGN KEY (criado_por, tenant_id) REFERENCES usuarios (id, tenant_id);
+ALTER TABLE feedback_avaliacoes ADD CONSTRAINT fk_feedback_avaliacoes_ciclo_tenant
+    FOREIGN KEY (ciclo_id, tenant_id) REFERENCES feedback_ciclos (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE feedback_avaliacoes ADD CONSTRAINT fk_feedback_avaliacoes_colaborador_tenant
+    FOREIGN KEY (colaborador_id, tenant_id) REFERENCES colaboradores (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE feedback_avaliacoes ADD CONSTRAINT fk_feedback_avaliacoes_avaliador_tenant
+    FOREIGN KEY (avaliador_id, tenant_id) REFERENCES usuarios (id, tenant_id);

@@ -1,0 +1,47 @@
+{% extends "admin_base.html" %}
+{% block title %}Feedback | Bora Contratar{% endblock %}
+{% macro br(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+
+{% block content %}
+{% set card = 'bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors' %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Feedback</h1>
+        <p class="text-slate-500 dark:text-slate-400 text-sm">Ciclos de avaliação: autoavaliação e avaliação do gestor. O resultado é liberado quando o RH encerra o ciclo.</p>
+    </div>
+    {% if rh %}<a href="{{ url_for('feedback.ciclo_novo') }}" class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700"><i class="fa-solid fa-plus mr-2"></i> Novo ciclo</a>{% endif %}
+</div>
+
+<div class="space-y-6">
+    <div class="{{ card }}">
+        <h2 class="font-bold text-slate-900 dark:text-white mb-3 text-lg">Para você responder</h2>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-700">
+            {% for a in pendentes %}
+            <li><a href="{{ url_for('feedback.avaliar', id=a.id) }}" class="flex flex-wrap items-center justify-between gap-2 py-3 hover:text-brand-600">
+                <span class="text-slate-900 dark:text-white"><b>{{ tipos[a.tipo] }}</b>{% if a.tipo == 'gestor' %} · {{ a.colaborador_nome }}{% endif %}<span class="text-slate-500 dark:text-slate-400"> · {{ a.ciclo.titulo }}</span></span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">até {{ br(a.ciclo.prazo) }}</span></a></li>
+            {% else %}<li class="py-3 text-sm text-slate-500 dark:text-slate-400">Nada pendente.</li>{% endfor %}
+        </ul>
+    </div>
+
+    <div class="{{ card }}">
+        <h2 class="font-bold text-slate-900 dark:text-white mb-3 text-lg">Resultados</h2>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-700">
+            {% for r in resultados %}
+            <li><a href="{{ url_for('feedback.ver_resultado', ciclo_id=r.ciclo.id, colaborador_id=r.colaborador.id) }}" class="flex justify-between py-3 text-slate-900 dark:text-white hover:text-brand-600"><span>{{ r.colaborador.nome }}</span><span class="text-slate-500 dark:text-slate-400 text-sm">{{ r.ciclo.titulo }}</span></a></li>
+            {% else %}<li class="py-3 text-sm text-slate-500 dark:text-slate-400">Os resultados aparecem aqui quando o RH encerra um ciclo.</li>{% endfor %}
+        </ul>
+    </div>
+
+    {% if rh %}
+    <div class="{{ card }}">
+        <h2 class="font-bold text-slate-900 dark:text-white mb-3 text-lg">Ciclos</h2>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-700">
+            {% for c in ciclos %}
+            <li><a href="{{ url_for('feedback.ciclo_detalhe', id=c.id) }}" class="flex flex-wrap justify-between gap-2 py-3 text-slate-900 dark:text-white hover:text-brand-600"><span>{{ c.titulo }} <span class="text-xs text-slate-500">· {{ 'aberto' if c.status == 'aberto' else 'encerrado' }}</span></span><span class="text-sm text-slate-500 dark:text-slate-400">{{ c.enviadas }} de {{ c.total }} enviadas</span></a></li>
+            {% else %}<li class="py-3 text-sm text-slate-500 dark:text-slate-400">Nenhum ciclo ainda.</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -11,6 +11,7 @@ from models.admissao_modelo import (
     CAMPOS_PRONTOS, TIPOS, arquivar_modelo, atualizar_modelo, campos_padrao, criar_modelo, get_modelo,
     listar_modelos, uso_do_modelo,
 )
+from models.colaborador import do_candidatura
 from services.upload_documento import url_assinada
 from src.decorators import role_required
 
@@ -138,8 +139,9 @@ def detalhe(id):
     for c in adm["campos"]:  # cada dado sensível exibido fica registrado
         if c.get("sensivel") and (adm["respostas"].get(c["id"]) or c["id"] in docs):
             registrar_acesso(adm["tenant_id"], adm["id"], "ver_sensivel", g.usuario["id"], c["id"])
+    colaborador = do_candidatura(adm["candidatura_id"]) if adm["status"] == "concluida" else None
     return render_template('admin/admissao_detalhe.html', adm=adm, docs=docs, rotulos=STATUS_ROTULO,
-                           candidato=dados_do_candidato(adm))
+                           candidato=dados_do_candidato(adm), colaborador=colaborador)
 
 
 @admissao_bp.route('/<uuid:id>/documento/<uuid:doc_id>')

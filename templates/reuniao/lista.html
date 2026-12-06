@@ -1,0 +1,24 @@
+{% extends "admin_base.html" %}
+{% block title %}Reuniões 1:1 | Bora Contratar{% endblock %}
+{% macro br(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+
+{% block content %}
+{% set cor = {'agendada': 'bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300', 'realizada': 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300', 'cancelada': 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'} %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ 'Meus 1:1' if g.usuario.papel == 'colaborador' else 'Reuniões 1:1' }}</h1>
+    <p class="text-slate-500 dark:text-slate-400 text-sm">{% if g.usuario.papel == 'colaborador' %}Suas conversas com o gestor: pauta, combinados e ações.{% else %}Para agendar, abra o colaborador em Pessoas e use "Agendar 1:1".{% endif %}</p>
+</div>
+<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
+    {% for r in reunioes %}
+    <a href="{{ url_for('reuniao.detalhe', id=r.id) }}" class="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b last:border-b-0 border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+        <div>
+            <p class="font-semibold text-slate-900 dark:text-white">{{ r.colaborador_nome }}</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400"><i class="fa-regular fa-calendar mr-1"></i>{{ br(r.data) }}{% if r.hora %} às {{ r.hora[:5] }}{% endif %}</p>
+        </div>
+        <span class="px-2 py-1 text-xs font-semibold rounded-full {{ cor[r.status] }}">{{ rotulos[r.status] }}</span>
+    </a>
+    {% else %}
+    <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Nenhum 1:1 ainda.</p>
+    {% endfor %}
+</div>
+{% endblock %}

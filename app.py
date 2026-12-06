@@ -22,6 +22,13 @@ from routes.entrevista import entrevista_bp
 from routes.notificacao import notificacao_bp
 from routes.admissao import admissao_bp
 from routes.admissao_publica import admissao_publica_bp
+from routes.colaborador import colaborador_bp
+from routes.convite import convite_bp
+from routes.espaco import espaco_bp
+from routes.feedback import feedback_bp
+from routes.mural import mural_bp
+from routes.pdi import pdi_bp
+from routes.reuniao import reuniao_bp
 from models.notificacao import nao_lidas_em_cache
 
 csrf = CSRFProtect()
@@ -133,6 +140,13 @@ def create_app():
     app.register_blueprint(notificacao_bp)
     app.register_blueprint(admissao_bp, url_prefix='/admin/admissao')
     app.register_blueprint(admissao_publica_bp)
+    app.register_blueprint(colaborador_bp, url_prefix='/admin/colaboradores')
+    app.register_blueprint(convite_bp)
+    app.register_blueprint(espaco_bp, url_prefix='/espaco')
+    app.register_blueprint(mural_bp, url_prefix='/mural')
+    app.register_blueprint(reuniao_bp, url_prefix='/reunioes')
+    app.register_blueprint(pdi_bp, url_prefix='/pdi')
+    app.register_blueprint(feedback_bp, url_prefix='/feedback')
 
     return app
 

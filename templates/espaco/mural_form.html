@@ -1,0 +1,45 @@
+{% extends "admin_base.html" %}
+{% block title %}{{ 'Editar publicação' if post else 'Nova publicação' }} | Bora Contratar{% endblock %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+{% set rotulo = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1' %}
+<div class="max-w-2xl mx-auto">
+    <a href="{{ url_for('espaco.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar ao mural</a>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white mb-4">{{ 'Editar publicação' if post else 'Nova publicação' }}</h1>
+        <form method="POST" enctype="multipart/form-data" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label for="tipo" class="{{ rotulo }}">Tipo</label>
+                    <select id="tipo" name="tipo" class="{{ input }}">{% for k, v in tipos.items() %}<option value="{{ k }}" {{ 'selected' if dados.get('tipo') == k }}>{{ v }}</option>{% endfor %}</select></div>
+                <div><label for="data_evento" class="{{ rotulo }}">Data <span class="text-slate-400 font-normal">(obrigatória em evento e data)</span></label>
+                    <input id="data_evento" name="data_evento" type="date" value="{{ dados.get('data_evento') or '' }}" class="{{ input }}"></div>
+            </div>
+            <div><label for="titulo" class="{{ rotulo }}">Título</label>
+                <input id="titulo" name="titulo" type="text" required maxlength="150" value="{{ dados.get('titulo') or '' }}" class="{{ input }}"></div>
+            <div><label for="local" class="{{ rotulo }}">Local <span class="text-slate-400 font-normal">(opcional)</span></label>
+                <input id="local" name="local" type="text" maxlength="150" value="{{ dados.get('local') or '' }}" class="{{ input }}"></div>
+            {% if not post or post.tipo == 'enquete' %}
+            <div><label for="opcoes" class="{{ rotulo }}">Opções da enquete <span class="text-slate-400 font-normal">(só para o tipo Enquete: uma por linha, de 2 a 10{% if post %}; não dá para mudar depois{% endif %})</span></label>
+                <textarea id="opcoes" name="opcoes" rows="4" maxlength="1200" {{ 'disabled' if post }} class="{{ input }}">{{ dados.get('opcoes') or '' }}</textarea></div>
+            <div><label for="encerra_em" class="{{ rotulo }}">Enquete encerra em <span class="text-slate-400 font-normal">(opcional)</span></label>
+                <input id="encerra_em" name="encerra_em" type="date" value="{{ dados.get('encerra_em') or '' }}" class="{{ input }}"></div>
+            {% endif %}
+            <div><label for="corpo" class="{{ rotulo }}">Texto</label>
+                <textarea id="corpo" name="corpo" rows="6" maxlength="5000" class="{{ input }}">{{ dados.get('corpo') or '' }}</textarea></div>
+            <div><label for="arquivos" class="{{ rotulo }}">Imagens e anexos <span class="text-slate-400 font-normal">(PNG, JPEG, WEBP ou PDF, até 3 MB cada, no máximo {{ max_arquivos }})</span></label>
+                <input id="arquivos" name="arquivos" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" class="{{ input }}">
+                {% for a in arquivos %}
+                <div class="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-300">
+                    <a href="{{ url_for('mural.arquivo', id=post.id, arquivo_id=a.id) }}" target="_blank" rel="noopener"><i class="fa-solid fa-paperclip mr-1"></i>{{ a.nome }}</a>
+                    <button type="submit" formaction="{{ url_for('mural.arquivo_remover', id=post.id, arquivo_id=a.id) }}" formnovalidate class="text-xs text-red-600 hover:text-red-700">remover</button>
+                </div>
+                {% endfor %}</div>
+            <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="checkbox" name="fixado" value="1" {{ 'checked' if dados.get('fixado') }}> Fixar no topo do mural</label>
+            <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="checkbox" name="exige_leitura" value="1" {{ 'checked' if dados.get('exige_leitura') }}> Pedir confirmação de leitura dos colaboradores</label>
+            <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700">Publicar</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

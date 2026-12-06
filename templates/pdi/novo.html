@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}
+{% block title %}Criar PDI | Bora Contratar{% endblock %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+{% set rotulo = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1' %}
+<div class="max-w-xl mx-auto">
+    <a href="{{ url_for('colaborador.detalhe', id=colab.id) }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar para {{ colab.nome }}</a>
+    <form method="POST" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">Criar PDI de {{ colab.nome }}</h1>
+        {% if not colab.usuario_id %}<p class="text-sm text-amber-700 dark:text-amber-300">Este colaborador ainda não tem acesso ao sistema, então não verá o plano nem poderá atualizar as metas.</p>{% endif %}
+        <div><label for="titulo" class="{{ rotulo }}">Título *</label><input id="titulo" name="titulo" type="text" required maxlength="150" value="{{ dados.get('titulo') or '' }}" placeholder="Ex.: Crescimento para pleno em 2027" class="{{ input }}"></div>
+        <div><label for="objetivo" class="{{ rotulo }}">Objetivo</label><textarea id="objetivo" name="objetivo" rows="4" maxlength="3000" class="{{ input }}">{{ dados.get('objetivo') or '' }}</textarea></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label for="inicio" class="{{ rotulo }}">Início *</label><input id="inicio" name="inicio" type="date" required value="{{ dados.get('inicio') or '' }}" class="{{ input }}"></div>
+            <div><label for="fim" class="{{ rotulo }}">Fim *</label><input id="fim" name="fim" type="date" required value="{{ dados.get('fim') or '' }}" class="{{ input }}"></div>
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700">Criar PDI</button>
+    </form>
+</div>
+{% endblock %}

@@ -328,6 +328,8 @@ def concluir(adm):
             raise ValueError(f"Falta o documento «{c['rotulo']}».")
     if any(d["status"] != "aprovado" for d in docs):
         raise ValueError("Aprove todos os documentos antes de concluir (ou peça ajustes).")
+    from models.colaborador import criar_da_admissao
+    criar_da_admissao(adm)  # antes de concluir: se falhar, a admissão segue aberta e dá para tentar de novo
     # Concluída: sem purga automática; o prazo de guarda legal é decisão da empresa
     supabase_update("admissoes", {"status": "concluida", "concluida_em": _agora().isoformat(), "purgar_em": None, "updated_at": "now()"},
                     filters={"id": adm["id"], "tenant_id": adm["tenant_id"]})

@@ -1,0 +1,24 @@
+{% extends "admin_base.html" %}
+{% block title %}PDI | Bora Contratar{% endblock %}
+{% macro br(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ 'Meu PDI' if g.usuario.papel == 'colaborador' else 'PDI' }}</h1>
+    <p class="text-slate-500 dark:text-slate-400 text-sm">{% if g.usuario.papel == 'colaborador' %}Seu plano de desenvolvimento: metas, prazos e andamento.{% else %}Plano de desenvolvimento individual. Para criar, abra o colaborador em Pessoas e use "Criar PDI".{% endif %}</p>
+</div>
+<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
+    {% for p in pdis %}
+    <a href="{{ url_for('pdi.detalhe', id=p.id) }}" class="block px-6 py-4 border-b last:border-b-0 border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><p class="font-semibold text-slate-900 dark:text-white">{{ p.titulo }}</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400">{{ p.colaborador_nome }} · {{ br(p.inicio) }} a {{ br(p.fim) }}</p></div>
+            <span class="px-2 py-1 text-xs font-semibold rounded-full {{ 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' if p.status == 'ativo' else 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400' }}">{{ rotulos[p.status] }}</span>
+        </div>
+        <div class="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow="{{ p.progresso }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso"><div class="h-2 bg-emerald-500" style="width: {{ p.progresso }}%"></div></div>
+    </a>
+    {% else %}
+    <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Nenhum PDI ainda.</p>
+    {% endfor %}
+</div>
+{% endblock %}
