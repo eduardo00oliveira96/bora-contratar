@@ -13,6 +13,7 @@ from models.solicitacao import (
 )
 from models.ficha_tecnica import listar_fichas, get_ficha_by_id
 from models.entrevista import copiar_etapas_da_ficha
+from models.beneficio import copiar_beneficios_da_ficha, get_beneficios_da_vaga, listar_beneficios, set_beneficios_da_vaga
 from models.notificacao import notificar_gestor, notificar_rh, notificar_aprovadores
 
 solicitacao_bp = Blueprint('solicitacao', __name__, url_prefix='/solicitacao')
@@ -72,11 +73,11 @@ def nova():
                     "requisitos": ficha.get("requisitos"),
                     "habilidades": ficha.get("habilidades"),
                     "salario": ficha.get("salario"),
-                    "beneficios": ficha.get("beneficios"),
                     "ficha_tecnica_id": ficha_id,
                     "admissao_modelo_id": ficha.get("admissao_modelo_id"),
                 })
                 copiar_etapas_da_ficha(vaga_id, ficha_id)
+                copiar_beneficios_da_ficha(vaga_id, ficha_id)
 
         notificar_rh(
             {"id": vaga_id, "criado_por": usuario.get("id")},
@@ -148,12 +149,12 @@ def triar(id):
                 "requisitos": request.form.get('requisitos'),
                 "habilidades": request.form.get('habilidades'),
                 "salario": request.form.get('salario', type=float) if request.form.get('salario') else None,
-                "beneficios": request.form.get('beneficios'),
             }
             aprovador_ids = request.form.getlist('aprovador_ids')
 
             try:
                 triar_solicitacao(str(id), "validada", observacoes)
+                set_beneficios_da_vaga(str(id), request.form.getlist('beneficios'))
                 if any(ficha.values()):
                     preencher_ficha_tecnica(str(id), ficha)  # só a cópia desta vaga; a ficha-modelo não muda
                 if aprovador_ids:
@@ -204,6 +205,8 @@ def triar(id):
     return render_template('solicitacao/triagem.html',
                          vaga=vaga,
                          ficha=ficha,
+                         beneficios=listar_beneficios(),
+                         beneficios_marcados={b["id"] for b in get_beneficios_da_vaga(str(id))},
                          aprovadores=aprovadores_disponiveis)
 
 

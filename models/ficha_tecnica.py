@@ -30,7 +30,6 @@ def criar_ficha(data):
         "requisitos": data.get("requisitos"),
         "habilidades": data.get("habilidades"),
         "salario": data.get("salario"),
-        "beneficios": data.get("beneficios"),
         "admissao_modelo_id": exigir_modelo(data.get("admissao_modelo_id")),
     }
     result = supabase_insert("fichas_tecnicas", payload)
@@ -41,7 +40,7 @@ def atualizar_ficha(ficha_id, data):
     if not tenant_id:
         return
     campos_validos = {"titulo", "descricao", "local_trabalho", "tipo_contrato",
-                      "requisitos", "habilidades", "salario", "beneficios"}
+                      "requisitos", "habilidades", "salario"}
     payload = {}
     if "admissao_modelo_id" in data:  # quando vem no formulário, é obrigatório
         payload["admissao_modelo_id"] = exigir_modelo(data["admissao_modelo_id"])

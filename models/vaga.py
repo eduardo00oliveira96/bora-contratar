@@ -1,6 +1,7 @@
 from database.conexao_supabase import select_tenant, update_tenant, get_tenant_id, supabase_select, supabase_insert, supabase_update
 from src.rich_text import sanitizar_campos
 from models.admissao_modelo import exigir_modelo
+from models.beneficio import set_beneficios_da_vaga
 from src.validacao import cor_hex
 
 def get_all_vagas(active_only=False, papel=None, usuario_id=None):
@@ -23,7 +24,7 @@ def get_vaga_by_id(vaga_id, tenant_id=None):
     result = supabase_select("vagas", filters={"id": vaga_id, "tenant_id": tenant_id}, limit=1)
     return result.data[0] if result.data else None
 
-VAGA_PUBLIC_COLUMNS = "id, tenant_id, titulo, descricao, requisitos, habilidades, local_trabalho, tipo_contrato, salario, divulgar_salario, beneficios, status_vaga"
+VAGA_PUBLIC_COLUMNS = "id, tenant_id, titulo, descricao, requisitos, habilidades, local_trabalho, tipo_contrato, salario, divulgar_salario, status_vaga"
 
 def get_vaga_public_by_id(vaga_id):
     """Busca uma vaga específica para exibição pública, sem filtro de tenant do usuário logado.
@@ -65,7 +66,6 @@ def create_vaga(data):
         "habilidades": data.get("habilidades"),
         "salario": data.get("salario"),
         "divulgar_salario": data.get("divulgacao_salario") == "Inserir Salário",
-        "beneficios": data.get("beneficios"),
         "user_created": data.get("user_created", "Admin"),
         "criado_por": data.get("criado_por"),
         "gestor_owner_id": data.get("gestor_owner_id"),
@@ -74,6 +74,7 @@ def create_vaga(data):
     }
     result = supabase_insert("vagas", payload)
     if result.data:
+        set_beneficios_da_vaga(result.data[0]["id"], data.get("beneficios_ids") or [], tenant_id)
         return result.data[0]["id"]
     return None
 
@@ -91,12 +92,13 @@ def update_vaga(vaga_id, data):
         "habilidades": data.get("habilidades"),
         "salario": data.get("salario"),
         "divulgar_salario": data.get("divulgacao_salario") == "Inserir Salário",
-        "beneficios": data.get("beneficios"),
         "updated_at": "now()",
     }
     if data.get("admissao_modelo_id"):
         payload["admissao_modelo_id"] = exigir_modelo(data["admissao_modelo_id"])
     supabase_update("vagas", payload, filters={"id": vaga_id, "tenant_id": tenant_id})
+    if "beneficios_ids" in data:  # quem não manda a lista não apaga os benefícios
+        set_beneficios_da_vaga(vaga_id, data["beneficios_ids"], tenant_id)
 
 def close_vaga(vaga_id):
     update_tenant("vagas", {"ativo": False, "status_vaga": "encerrada", "updated_at": "now()"}, filters={"id": vaga_id})
@@ -162,7 +164,7 @@ def criar_solicitacao(data):
         "gestor_owner_id": data.get("gestor_owner_id"),
         "tipo_solicitacao": data.get("tipo_solicitacao"),
         "justificativa": data.get("justificativa"),
-        "previsao_inicio": data.get("previsao_inicio"),
+        "previsao_inicio": data.get("previsao_inicio") or None,  # data em branco chega como "" e o banco recusa
         "status_vaga": "solicitada",
     }
     result = supabase_insert("vagas", payload)
@@ -175,16 +177,6 @@ def preencher_ficha_tecnica(vaga_id, data):
     if not tenant_id:
         return
     payload = {k: v for k, v in data.items() if v is not None and v != ""}
-
-    if "beneficios" in payload:
-        beneficios_val = payload["beneficios"]
-        if beneficios_val:
-            ids_raw = [x.strip() for x in beneficios_val.split(",") if x.strip()]
-            if ids_raw and len(ids_raw[0]) == 36 and "-" in ids_raw[0]:
-                ben_result = supabase_select("beneficios", columns="id, nome", filters={"tenant_id": tenant_id})
-                nome_map = {b["id"]: b["nome"] for b in (ben_result.data or [])}
-                nomes = [nome_map.get(bid, bid) for bid in ids_raw]
-                payload["beneficios"] = ", ".join(nomes)
 
     if not payload:
         return

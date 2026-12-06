@@ -74,19 +74,8 @@ def vaga_detalhes(id):
     from models.empresa import get_empresa_by_tenant_id
     empresa = get_empresa_by_tenant_id(vaga["tenant_id"])
 
-    beneficios_raw = vaga.get('beneficios') or ''
-    partes = [x.strip() for x in beneficios_raw.split(',') if x.strip()]
-    beneficios = []
-    if partes and len(partes[0]) == 36 and '-' in partes[0]:
-        from database.conexao_supabase import get_supabase_client
-        tenant_id = vaga["tenant_id"] # Use the tenant_id from the vacancy
-        if tenant_id:
-            client = get_supabase_client()
-            ben_result = client.table("beneficios").select("id, nome").eq("tenant_id", tenant_id).execute()
-            nome_map = {b["id"]: b["nome"] for b in (ben_result.data or [])}
-            beneficios = [nome_map.get(p, p) for p in partes]
-    else:
-        beneficios = partes
+    from models.beneficio import get_beneficios_da_vaga
+    beneficios = [b["nome"] for b in get_beneficios_da_vaga(vaga["id"])]
     ref = request.args.get('ref')
     return render_template('public/vaga.html', vaga=vaga, beneficios=beneficios, empresa=empresa, ref=ref)
 

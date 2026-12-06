@@ -1,4 +1,5 @@
 import requests
+from models.beneficio import get_beneficios_da_vaga
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g, Response
 from src.json_utils import lista_de_texto
 from src.decorators import role_required
@@ -106,6 +107,8 @@ def candidato_progresso(id):
 
     progresso = get_progresso_candidato(str(id))
     vaga = get_vaga_by_id(candidato.get("vaga_id"))
+    if vaga:
+        vaga["beneficios"] = ", ".join(b["nome"] for b in get_beneficios_da_vaga(vaga["id"]))
     etapas = get_etapas_da_vaga(candidato.get("vaga_id"))
 
     etapa_atual = None
@@ -138,6 +141,8 @@ def candidato_vista(id):
         return "", 404
 
     vaga = get_vaga_by_id(candidato.get("vaga_id"))
+    if vaga:
+        vaga["beneficios"] = ", ".join(b["nome"] for b in get_beneficios_da_vaga(vaga["id"]))
 
     fortes = lista_de_texto(candidato.get("pontos_fortes"))
     gaps = lista_de_texto(candidato.get("gaps_atencao"))
@@ -320,7 +325,8 @@ def kanban_mover():
             return {"ok": False, "erro": "Candidatura não encontrada"}, 404
         if cand.get("status") != "Aprovado_Entrevistas":
             return {"ok": False, "erro": "Só é possível contratar candidatos aprovados em todas as etapas"}, 400
-        contratar_candidato(str(candidatura_id), cand["vaga_id"])
+        if not contratar_candidato(str(candidatura_id), cand["vaga_id"]):
+            return {"ok": False, "erro": "Não foi possível contratar: a vaga já tem um contratado."}, 409
     else:
         return {"ok": False, "erro": "Ação inválida"}, 400
 

@@ -138,10 +138,10 @@
                     {% for item in beneficios_opcoes %}
                     <label
                         class="inline-flex items-center p-3 border border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
-                        <input type="checkbox" name="beneficios" value="{{ item }}"
+                        <input type="checkbox" name="beneficios" value="{{ item.id }}"
                             class="rounded text-brand-600 focus:ring-brand-500 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 w-4 h-4 mr-2"
-                            {% if item in beneficios_marcados %}checked{% endif %}>
-                        <span class="text-sm font-medium text-slate-700 dark:text-slate-300">{{ item }}</span>
+                            {% if item.id in beneficios_marcados %}checked{% endif %}>
+                        <span class="text-sm font-medium text-slate-700 dark:text-slate-300">{{ item.nome }}</span>
                     </label>
                     {% else %}
                     <p class="text-sm text-slate-500 dark:text-slate-400">Nenhum benefício cadastrado. <a href="{{ url_for('admin.beneficios_listar') }}" class="text-brand-600 underline">Cadastre os benefícios da empresa</a>.</p>
