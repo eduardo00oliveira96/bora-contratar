@@ -1,21 +1,57 @@
 {% extends "admissao/_base.html" %}
 {% block title %}Criar acesso{% endblock %}
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/convite.css') }}" />
+{% endblock %}
 {% block conteudo %}
-<div class="pt-card adm-card">
-  <h1>Olá, {{ colab.nome.split(' ')[0] }}! Crie o seu acesso</h1>
-  <p class="adm-sub">{% if empresa %}{{ empresa.nome }} convidou você para o sistema. {% endif %}Seu login será <b>{{ colab.email }}</b>. Escolha uma senha.</p>
-  <form method="POST" class="pt-form" autocomplete="off">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    <div class="pt-field">
-      <label for="senha">Senha</label>
-      <input type="password" id="senha" name="senha" required minlength="8" autocomplete="new-password" autofocus />
-      <small>Pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo.</small>
+<div class="cv-wrap">
+  <div class="cv-card">
+    <div class="cv-hero">
+      <div class="cv-logo">
+        {% if empresa and empresa.logo_url %}<img src="{{ empresa.logo_url }}" alt="" />{% else %}<span aria-hidden="true">{{ (empresa.nome if empresa else colab.nome)[:1] }}</span>{% endif %}
+      </div>
+      <h1>Olá, {{ colab.nome.split(' ')[0] }}! Vamos criar o seu acesso</h1>
+      <p>{% if empresa %}{{ empresa.nome }} convidou você para o portal do colaborador.{% else %}Você foi convidado para o portal do colaborador.{% endif %} Falta só escolher uma senha.</p>
     </div>
-    <div class="pt-field">
-      <label for="confirmar">Repita a senha</label>
-      <input type="password" id="confirmar" name="confirmar" required minlength="8" autocomplete="new-password" />
-    </div>
-    <button type="submit" class="pt-btn pt-btn--full"><span>Criar acesso</span></button>
-  </form>
+
+    <form method="POST" class="cv-body" autocomplete="off" data-convite novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="cv-login"><i class="fa-regular fa-envelope" aria-hidden="true"></i><span>Seu login:</span><b>{{ colab.email }}</b></div>
+
+      <div class="cv-field">
+        <label for="senha">Crie uma senha</label>
+        <div class="cv-input">
+          <input type="password" id="senha" name="senha" required minlength="8" autocomplete="new-password" autofocus aria-describedby="regras" />
+          <button type="button" class="cv-eye" data-olho="senha" aria-label="Mostrar senha" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+        </div>
+      </div>
+
+      <div class="cv-meter" data-meter data-n="0">
+        <div class="cv-meter__bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="cv-meter__txt"><span>Força da senha</span><b data-forca aria-live="polite"></b></div>
+      </div>
+      <ul class="cv-rules" id="regras">
+        <li data-regra="tamanho"><i class="fa-regular fa-circle" aria-hidden="true"></i>8 ou mais caracteres</li>
+        <li data-regra="maiuscula"><i class="fa-regular fa-circle" aria-hidden="true"></i>Letra maiúscula</li>
+        <li data-regra="minuscula"><i class="fa-regular fa-circle" aria-hidden="true"></i>Letra minúscula</li>
+        <li data-regra="numero"><i class="fa-regular fa-circle" aria-hidden="true"></i>Um número</li>
+        <li data-regra="especial"><i class="fa-regular fa-circle" aria-hidden="true"></i>Um símbolo (!@#$…)</li>
+      </ul>
+
+      <div class="cv-field">
+        <label for="confirmar">Repita a senha</label>
+        <div class="cv-input">
+          <input type="password" id="confirmar" name="confirmar" required minlength="8" autocomplete="new-password" aria-describedby="casa" />
+          <button type="button" class="cv-eye" data-olho="confirmar" aria-label="Mostrar senha" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+        </div>
+        <div class="cv-match" id="casa" data-casa data-ok="" aria-live="polite"><i class="fa-regular fa-circle" aria-hidden="true"></i><span>Repita a senha para confirmar</span></div>
+      </div>
+
+      <button type="submit" class="pt-btn pt-btn--full cv-submit" data-enviar><span>Criar meu acesso</span></button>
+    </form>
+  </div>
+  <p class="cv-foot"><i class="fa-solid fa-lock" aria-hidden="true"></i> Sua senha é só sua: nem o RH consegue vê-la.</p>
 </div>
+<script src="{{ url_for('static', filename='js/convite.js') }}" defer></script>
 {% endblock %}

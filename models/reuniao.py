@@ -81,6 +81,17 @@ def listar(usuario, colaborador_id=None):
     return proximas + [r for r in linhas if r not in proximas]
 
 
+def resumo(usuario):
+    """Para o painel do colaborador: próximo 1:1 agendado e quantas ações dele estão em aberto."""
+    reunioes = listar(usuario)
+    hoje = date.today().isoformat()
+    proximo = next((r for r in reunioes if r["status"] == "agendada" and r["data"] >= hoje), None)
+    ids = [r["id"] for r in reunioes if r["status"] != "cancelada"]
+    acoes = supabase_select_all("reuniao_acoes", columns="id", filters={"tenant_id": get_tenant_id(), "responsavel": "colaborador", "concluida": False},
+                                in_filters={"reuniao_id": ids}) if ids else []
+    return {"proximo": proximo, "acoes_abertas": len(acoes)}
+
+
 def meu_colaborador(usuario):
     return get_por_usuario(usuario["id"])
 

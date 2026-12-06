@@ -130,5 +130,15 @@ def remover_meta(pdi, meta_id):
     delete_tenant("pdi_metas", filters={"id": meta_id})
 
 
+def resumo(colaborador_id):
+    """Para o painel do colaborador: PDI ativo, progresso e metas abertas/atrasadas. None se não há PDI ativo."""
+    pdi = ativo_do_colaborador(colaborador_id)
+    if not pdi:
+        return None
+    metas = select_tenant("pdi_metas", filters={"pdi_id": pdi["id"]})
+    return {"pdi": pdi, "progresso": _progresso(metas), "abertas": sum(1 for m in metas if m["status"] != "concluida"),
+            "atrasadas": sum(1 for m in metas if atrasada(m))}
+
+
 def atrasada(meta, hoje=None):
     return bool(meta.get("prazo")) and meta["status"] != "concluida" and meta["prazo"] < (hoje or date.today()).isoformat()
