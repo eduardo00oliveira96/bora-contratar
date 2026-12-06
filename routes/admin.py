@@ -23,7 +23,7 @@ from models.ficha_tecnica import (
     arquivar_ficha, get_ficha_beneficios, set_ficha_beneficios
 )
 from models.beneficio import (
-    listar_beneficios, get_beneficio_by_id, criar_beneficio, 
+    listar_beneficios, get_beneficio_by_id, criar_beneficio, get_beneficios_da_vaga, 
     atualizar_beneficio, excluir_beneficio
 )
 from models.empresa import (
@@ -160,17 +160,9 @@ def candidaturas_exportar():
 
 
 def _beneficios_do_form(vaga):
-    """Opções do formulário: os benefícios cadastrados da empresa mais qualquer um já gravado na vaga.
-
-    A vaga guarda os nomes separados por vírgula (as vagas antigas podem ter ids; viram nomes aqui).
-    Sem manter o que já está gravado, salvar o formulário apagaria benefícios fora da lista.
-    """
-    cadastrados = listar_beneficios()
-    nome_por_id = {b["id"]: b["nome"] for b in cadastrados}
-    marcados = [nome_por_id.get(x.strip(), x.strip()) for x in ((vaga or {}).get("beneficios") or "").split(",") if x.strip()]
-    opcoes = [b["nome"] for b in cadastrados]
-    opcoes += [n for n in marcados if n not in opcoes]
-    return {"beneficios_opcoes": opcoes, "beneficios_marcados": marcados}
+    """Catálogo da empresa e os ids já marcados na vaga (o vínculo é por id em vaga_beneficios)."""
+    marcados = {b["id"] for b in get_beneficios_da_vaga(vaga["id"])} if vaga else set()
+    return {"beneficios_opcoes": listar_beneficios(), "beneficios_marcados": marcados}
 
 
 def _modelos_do_form(selecionado=None):
@@ -191,7 +183,7 @@ def vaga_nova():
             "habilidades": request.form.get('habilidades'),
             "salario": request.form.get('salario', type=float) if request.form.get('salario') else None,
             "divulgacao_salario": request.form.get('divulgacao_salario'),
-            "beneficios": ",".join(request.form.getlist('beneficios')),
+            "beneficios_ids": request.form.getlist('beneficios'),
             "criado_por": usuario.get("id"),
             "gestor_owner_id": usuario.get("id") if usuario.get("papel") == "gestor" else None,
             "user_created": usuario.get("nome"),
@@ -231,7 +223,7 @@ def vaga_editar(id):
             "habilidades": request.form.get('habilidades'),
             "salario": request.form.get('salario', type=float) if request.form.get('salario') else None,
             "divulgacao_salario": request.form.get('divulgacao_salario'),
-            "beneficios": ",".join(request.form.getlist('beneficios')),
+            "beneficios_ids": request.form.getlist('beneficios'),
             "admissao_modelo_id": request.form.get('admissao_modelo_id'),
         }
         if not data["admissao_modelo_id"]:
@@ -391,7 +383,6 @@ def fichas_nova():
             "requisitos": request.form.get('requisitos'),
             "habilidades": request.form.get('habilidades'),
             "salario": request.form.get('salario', type=float) if request.form.get('salario') else None,
-            "beneficios": ",".join(request.form.getlist('beneficios')),
             "admissao_modelo_id": request.form.get('admissao_modelo_id'),
         }
         if not data["titulo"]:
@@ -429,7 +420,6 @@ def fichas_editar(id):
             "requisitos": request.form.get('requisitos'),
             "habilidades": request.form.get('habilidades'),
             "salario": request.form.get('salario', type=float) if request.form.get('salario') else None,
-            "beneficios": ",".join(request.form.getlist('beneficios')),
             "admissao_modelo_id": request.form.get('admissao_modelo_id') or "",
         }
         try:

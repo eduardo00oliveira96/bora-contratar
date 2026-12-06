@@ -202,16 +202,48 @@ def test_vaga_rascunho_pode_ser_publicada(app, banco, empresa):
     assert banco.table("vagas").select("status_vaga").eq("id", vaga).execute().data[0]["status_vaga"] == "publicada"
 
 
-def test_formulario_de_vaga_nao_apaga_beneficio_fora_da_lista(app, banco, empresa):
+@pytest.fixture
+def migration_018(banco):
+    try:
+        banco.table("vaga_beneficios").select("vaga_id").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/018_beneficios_e_contratacao.sql ({str(e)[:60]})")
+
+
+def test_beneficios_da_vaga_por_id(app, banco, empresa, migration_018):
+    from flask import g
+    from models.beneficio import copiar_beneficios_da_ficha, get_beneficios_da_vaga, set_beneficios_da_vaga
     from routes.admin import _beneficios_do_form
 
-    banco.table("beneficios").insert({"tenant_id": empresa["tenant"], "nome": "Seguro de Vida"}).execute()
-    with app.test_request_context():
-        from flask import g
-        g.usuario = {"tenant_id": empresa["tenant"], "id": empresa["usuario"]}
-        dados = _beneficios_do_form({"beneficios": "Seguro de Vida, Vale Cultura"})
-    assert dados["beneficios_opcoes"] == ["Seguro de Vida", "Vale Cultura"]
-    assert dados["beneficios_marcados"] == ["Seguro de Vida", "Vale Cultura"]
+    t = empresa["tenant"]
+    outro = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
+    try:
+        vr = banco.table("beneficios").insert({"tenant_id": t, "nome": "VR"}).execute().data[0]["id"]
+        vt = banco.table("beneficios").insert({"tenant_id": t, "nome": "VT"}).execute().data[0]["id"]
+        alheio = banco.table("beneficios").insert({"tenant_id": outro, "nome": "X"}).execute().data[0]["id"]
+        vaga = banco.table("vagas").insert({"tenant_id": t, "titulo": "V"}).execute().data[0]["id"]
+        ficha = banco.table("fichas_tecnicas").insert({"tenant_id": t, "titulo": "F"}).execute().data[0]["id"]
+        banco.table("ficha_beneficios").insert({"ficha_id": ficha, "beneficio_id": vr}).execute()
+        with app.test_request_context():
+            g.usuario = {"tenant_id": t, "id": empresa["usuario"]}
+            set_beneficios_da_vaga(vaga, [vr, alheio, "lixo"])  # benefício de outra empresa e id inválido ficam de fora
+            assert [b["id"] for b in get_beneficios_da_vaga(vaga)] == [vr]
+            copiar_beneficios_da_ficha(vaga, ficha)
+            set_beneficios_da_vaga(vaga, [vr, vt])
+            banco.table("beneficios").update({"nome": "Vale Refeição"}).eq("id", vr).execute()  # renomear vale para a vaga
+            assert [b["nome"] for b in get_beneficios_da_vaga(vaga)] == ["Vale Refeição", "VT"]
+            assert _beneficios_do_form({"id": vaga})["beneficios_marcados"] == {vr, vt}
+            banco.table("beneficios").delete().eq("id", vt).execute()  # apagar do catálogo tira da vaga
+            assert [b["id"] for b in get_beneficios_da_vaga(vaga)] == [vr]
+    finally:
+        banco.table("tenants").delete().eq("id", outro).execute()
+
+
+def test_uma_contratacao_por_vaga(banco, empresa, migration_018):
+    vaga, cdt, _ = _candidatura(banco, empresa, "Contratado")
+    cand2 = banco.table("candidatos").insert({"tenant_id": empresa["tenant"], "nome": "J", "cpf": "111.444.777-35"}).execute().data[0]["id"]
+    with pytest.raises(Exception):
+        banco.table("candidaturas").insert({"tenant_id": empresa["tenant"], "vaga_id": vaga, "candidato_id": cand2, "status": "Contratado"}).execute()
 
 
 def _modelo(empresa_tenant, banco, nome="M"):
@@ -648,3 +680,12 @@ def test_envio_do_candidato_adia_a_purga(app, banco, empresa, admissao_aberta, m
     banco.table("admissoes").update({"purgar_em": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()}).eq("id", a["id"]).execute()
     _candidato_envia(app, a)
     assert datetime.fromisoformat(_adm(banco, a["id"])["purgar_em"]) > datetime.now(timezone.utc) + timedelta(days=29)
+
+
+def test_solicitacao_com_data_em_branco(app, empresa):
+    from flask import g
+    from models.vaga import criar_solicitacao
+
+    with app.test_request_context():
+        g.usuario = {"tenant_id": empresa["tenant"], "id": empresa["usuario"]}
+        assert criar_solicitacao({"titulo": "S", "tipo_solicitacao": "aumento_quadro", "previsao_inicio": ""})

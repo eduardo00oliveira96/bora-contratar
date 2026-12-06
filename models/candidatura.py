@@ -106,7 +106,14 @@ def contratar_candidato(candidatura_id, vaga_id):
     if str(candidatura.data[0].get("vaga_id")) != str(vaga_id):  # a candidatura tem de ser desta vaga
         return False
     candidato_nome = (candidatura.data[0].get("candidatos") or {}).get("nome", "")
-    supabase_update("candidaturas", {"status": "Contratado", "updated_at": "now()"}, filters={"id": candidatura_id, "tenant_id": tenant_id})
+    # Uma contratação por vaga (o índice único do banco cobre a corrida entre dois cliques)
+    if supabase_select("candidaturas", columns="id", filters={"vaga_id": vaga_id, "tenant_id": tenant_id, "status": "Contratado"}, limit=1).data:
+        return False
+    try:
+        supabase_update("candidaturas", {"status": "Contratado", "updated_at": "now()"}, filters={"id": candidatura_id, "tenant_id": tenant_id})
+    except Exception:
+        logger.exception("Contratação recusada pelo banco (vaga %s já tem contratado?)", vaga_id)
+        return False
     supabase_update("vagas", {
         "status_vaga": "concluida",
         "candidatura_contratada_id": candidatura_id,
