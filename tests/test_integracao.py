@@ -722,3 +722,28 @@ def test_banco_recusa_vinculo_entre_empresas(banco, empresa, migration_019):
         assert ok["tenant_id"] == t
     finally:
         banco.table("tenants").delete().eq("id", outro).execute()
+
+
+@pytest.fixture
+def migration_020(banco):
+    # sem a migração, o banco aceitaria qualquer texto; sonda inserindo um status inválido e desfazendo
+    t = banco.table("tenants").insert({"nome": "P", "slug": "p-" + secrets.token_hex(3)}).execute().data[0]["id"]
+    try:
+        v = banco.table("vagas").insert({"tenant_id": t, "titulo": "V"}).execute().data[0]["id"]
+        try:
+            banco.table("candidaturas").insert({"tenant_id": t, "vaga_id": v, "status": "Inexistente"}).execute()
+            pytest.skip("aplique supabase/migrations/020_status_candidatura.sql")
+        except Exception as e:
+            if isinstance(e, pytest.skip.Exception):
+                raise
+    finally:
+        banco.table("tenants").delete().eq("id", t).execute()
+
+
+def test_banco_recusa_status_de_candidatura_invalido(banco, empresa, migration_020):
+    t = empresa["tenant"]
+    vaga = banco.table("vagas").insert({"tenant_id": t, "titulo": "V"}).execute().data[0]["id"]
+    with pytest.raises(Exception):
+        banco.table("candidaturas").insert({"tenant_id": t, "vaga_id": vaga, "status": "Aprovadu"}).execute()
+    ok = banco.table("candidaturas").insert({"tenant_id": t, "vaga_id": vaga}).execute().data[0]
+    assert ok["status"] == "Pendente"
