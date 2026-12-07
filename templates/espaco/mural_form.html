@@ -5,7 +5,7 @@
 {% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
 {% set rotulo = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1' %}
 <div class="max-w-2xl mx-auto">
-    <a href="{{ url_for('espaco.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar ao mural</a>
+    <a href="{{ url_for('espaco.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-4 dark:text-brand-400 dark:hover:text-brand-300"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar ao mural</a>
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors">
         <h1 class="text-xl font-bold text-slate-900 dark:text-white mb-4">{{ 'Editar publicação' if post else 'Nova publicação' }}</h1>
         <form method="POST" enctype="multipart/form-data" class="space-y-4">
@@ -33,7 +33,7 @@
                 {% for a in arquivos %}
                 <div class="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-300">
                     <a href="{{ url_for('mural.arquivo', id=post.id, arquivo_id=a.id) }}" target="_blank" rel="noopener"><i class="fa-solid fa-paperclip mr-1"></i>{{ a.nome }}</a>
-                    <button type="submit" formaction="{{ url_for('mural.arquivo_remover', id=post.id, arquivo_id=a.id) }}" formnovalidate class="text-xs text-red-600 hover:text-red-700">remover</button>
+                    <button type="submit" formaction="{{ url_for('mural.arquivo_remover', id=post.id, arquivo_id=a.id) }}" formnovalidate class="text-xs text-red-600 hover:text-red-700 dark:text-red-400">remover</button>
                 </div>
                 {% endfor %}</div>
             <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="checkbox" name="fixado" value="1" {{ 'checked' if dados.get('fixado') }}> Fixar no topo do mural</label>

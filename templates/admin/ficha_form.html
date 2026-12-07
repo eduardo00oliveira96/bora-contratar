@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', function() {
 {% block content %}
 <div class="mb-6">
     <a href="{{ url_for('admin.fichas_listar') }}"
-        class="text-brand-600 hover:text-brand-700 font-medium flex items-center">
+        class="text-brand-600 hover:text-brand-700 font-medium flex items-center dark:hover:text-brand-300">
         <i class="fa-solid fa-arrow-left mr-2"></i> Voltar para Fichas Técnicas
     </a>
 </div>
@@ -211,7 +211,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="flex items-center justify-between mb-1">
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Benefícios</label>
                     <a href="{{ url_for('admin.beneficios_listar') }}"
-                        class="text-brand-600 hover:text-brand-700 text-xs font-medium flex items-center gap-1 transition-colors">
+                        class="text-brand-600 hover:text-brand-700 text-xs font-medium flex items-center gap-1 transition-colors dark:hover:text-brand-300">
                         <i class="fa-solid fa-pencil"></i> Gerenciar
                     </a>
                 </div>
@@ -232,7 +232,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     {% else %}
                     <div class="px-3 py-4 text-sm text-slate-400 text-center">
                         Nenhum benefício cadastrado.
-                        <a href="{{ url_for('admin.beneficios_novo') }}" class="text-brand-600 hover:text-brand-700 font-medium">Cadastrar</a>
+                        <a href="{{ url_for('admin.beneficios_novo') }}" class="text-brand-600 hover:text-brand-700 font-medium dark:hover:text-brand-300">Cadastrar</a>
                     </div>
                     {% endfor %}
                 </div>
