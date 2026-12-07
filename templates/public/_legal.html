@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/legal.css') }}">{% endblock %}
+{% block content %}
+<article class="legal">
+  <a class="lg-back" href="{{ url_for('public.index') }}">&larr; Voltar</a>
+  <h1>{% block titulo %}{% endblock %}</h1>
+  <p class="lg-meta">Versão {{ legal.versao }} · Atualizado em {{ legal.atualizado }}</p>
+  {% block corpo %}{% endblock %}
+  <p class="lg-meta" style="margin-top:2.5rem">
+    {% block outro %}{% endblock %}
+  </p>
+</article>
+{% endblock %}

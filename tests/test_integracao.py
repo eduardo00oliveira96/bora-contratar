@@ -1429,3 +1429,11 @@ def test_feedback_em_ciclos(app, banco, empresa, migration_028):
         assert banco.table("feedback_avaliacoes").select("status").eq("id", c2_av["id"]).execute().data[0]["status"] == "pendente"
     finally:
         app.config["WTF_CSRF_ENABLED"] = True
+
+
+def test_paginas_juridicas_publicas(app):
+    c = app.test_client()
+    t, p = c.get("/termos"), c.get("/privacidade")
+    assert t.status_code == 200 and p.status_code == 200
+    assert "Termos de Uso" in t.get_data(as_text=True) and "Encarregado" in p.get_data(as_text=True)
+    assert "/termos" in p.get_data(as_text=True) and "/privacidade" in t.get_data(as_text=True)

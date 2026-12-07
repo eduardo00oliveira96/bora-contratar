@@ -1,3 +1,4 @@
+import os
 import re
 import logging
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g, abort
@@ -19,9 +20,24 @@ public_bp = Blueprint('public', __name__)
 
 logger = logging.getLogger(__name__)
 
+def _legal():
+    """Identificação nos textos jurídicos. CNPJ e foro vêm do ambiente (LEGAL_CNPJ, LEGAL_FORO): sem eles, o CNPJ some e o foro fica genérico."""
+    return {
+        "versao": "2026-12-v1", "atualizado": "7 de dezembro de 2026",  # mude os dois ao alterar os textos
+        "razao_social": "Bora Contratar Tecnologia LTDA.", "cnpj": os.getenv("LEGAL_CNPJ", ""),
+        "foro": os.getenv("LEGAL_FORO", "domicílio da empresa"),
+        "dpo": "dpo@boracontratar.com.br", "contato": "contato@boracontratar.com.br",
+    }
+
+
 @public_bp.route('/privacidade')
 def privacidade():
-    return render_template('public/privacidade.html')
+    return render_template('public/privacidade.html', legal=_legal())
+
+
+@public_bp.route('/termos')
+def termos():
+    return render_template('public/termos.html', legal=_legal())
 
 @public_bp.route('/')
 def index():

@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 from flask import g, session, has_request_context
 from supabase import create_client, Client
 
@@ -8,14 +9,13 @@ logger = logging.getLogger(__name__)
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
-_supabase: Client = None
+_local = threading.local()  # um cliente por thread: o HTTP/2 compartilhado entre threads derruba conexões sob carga
 _tenant_id_padrao_cache = None
 
 def get_supabase_client() -> Client:
-    global _supabase
-    if _supabase is None:
-        _supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    return _supabase
+    if not hasattr(_local, "client"):
+        _local.client = create_client(SUPABASE_URL, SUPABASE_KEY)
+    return _local.client
 
 TENANT_SLUG_PADRAO = "bora-contratar"
 
