@@ -174,7 +174,11 @@
         class="bg-slate-900 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 mt-auto transition-colors duration-200">
         <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
             <p class="text-center text-slate-400 dark:text-slate-500 text-sm">
-                &copy; {{ range(2023, 2030) | random }} Bora Contratar. Todos os direitos reservados.
+                &copy; 2026 Bora Contratar. Todos os direitos reservados.
+                <span class="mx-2" aria-hidden="true">·</span>
+                <a href="{{ url_for('public.termos') }}" class="underline hover:text-slate-200">Termos de Uso</a>
+                <span class="mx-2" aria-hidden="true">·</span>
+                <a href="{{ url_for('public.privacidade') }}" class="underline hover:text-slate-200">Privacidade</a>
             </p>
         </div>
     </footer>

@@ -1,0 +1,106 @@
+{% extends "public/_legal.html" %}
+{% block title %}Termos de Uso | Bora Contratar{% endblock %}
+{% block titulo %}Termos de Uso{% endblock %}
+{% block outro %}<a href="{{ url_for('public.privacidade') }}">Política de Privacidade</a>{% endblock %}
+
+{% block corpo %}
+<p>Estes Termos regulam o uso do <strong>Bora Contratar</strong>, plataforma operada por <strong>{{ legal.razao_social }}</strong>{% if legal.cnpj %} (CNPJ {{ legal.cnpj }}){% endif %}, que reúne recrutamento e seleção, admissão digital e o portal do colaborador. Ao criar um acesso, enviar uma candidatura ou usar a plataforma, você declara ter lido e concordado com eles e com a <a href="{{ url_for('public.privacidade') }}">Política de Privacidade</a>.</p>
+
+<div class="lg-resumo">
+  <p>Em resumo</p>
+  <ul>
+    <li>A plataforma é de uso profissional, oferecida a empresas e às pessoas que se relacionam com elas.</li>
+    <li>Sua senha é pessoal. Não a compartilhe.</li>
+    <li>A análise por IA é um apoio: quem decide é uma pessoa.</li>
+    <li>Cada empresa responde pelos dados e decisões do próprio processo seletivo e da própria gestão de pessoas.</li>
+  </ul>
+</div>
+
+<h2>1. Definições</h2>
+<ul>
+  <li><strong>Plataforma:</strong> o Bora Contratar e todos os seus módulos.</li>
+  <li><strong>Empresa cliente:</strong> a organização que contrata a plataforma para recrutar, admitir e gerir pessoas.</li>
+  <li><strong>Usuário:</strong> quem acessa a área logada: administradores, RH, gestores, aprovadores e colaboradores.</li>
+  <li><strong>Candidato:</strong> quem se candidata a uma vaga em página pública da empresa cliente.</li>
+</ul>
+
+<h2>2. O serviço</h2>
+<p>A plataforma permite à empresa cliente divulgar vagas, receber e avaliar candidaturas (com apoio de inteligência artificial), conduzir entrevistas e etapas, coletar os dados de admissão e, depois da contratação, oferecer ao colaborador um espaço com mural, reuniões 1:1, plano de desenvolvimento (PDI) e avaliações de feedback. As condições comerciais (plano, preço, prazo) constam de proposta ou contrato próprio com a empresa cliente.</p>
+
+<h2>3. Acesso e conta</h2>
+<ul>
+  <li>O acesso de usuários é criado pela empresa cliente. Colaboradores recebem um <strong>link de convite pessoal, de uso único e com validade</strong>, e escolhem a própria senha.</li>
+  <li>Você deve informar dados verdadeiros e manter seus dados de contato atualizados.</li>
+  <li>A senha é pessoal e intransferível. Você é responsável pelo que for feito com o seu acesso. Se suspeitar de uso indevido, avise a empresa e troque a senha imediatamente.</li>
+  <li>O acesso é desativado automaticamente quando o vínculo com a empresa cliente termina ou quando ela encerra o uso da plataforma.</li>
+</ul>
+
+<h2>4. Uso aceitável</h2>
+<p>É proibido:</p>
+<ul>
+  <li>acessar dados ou áreas de outra empresa ou de outros usuários sem autorização, ou tentar burlar controles de segurança;</li>
+  <li>enviar conteúdo ilegal, discriminatório, ofensivo, difamatório ou que viole direitos de terceiros;</li>
+  <li>enviar arquivos com vírus ou código malicioso, ou sobrecarregar a plataforma de forma abusiva (como automatizar requisições);</li>
+  <li>usar dados obtidos na plataforma para finalidade diferente da que a motivou (por exemplo, divulgar dados de candidatos ou colegas, ou usá-los para marketing);</li>
+  <li>copiar, revender ou fazer engenharia reversa da plataforma.</li>
+</ul>
+
+<h2>5. Responsabilidades da empresa cliente</h2>
+<p>A empresa cliente, como controladora dos dados dos seus candidatos e colaboradores, responde por:</p>
+<ul>
+  <li>ter base legal para tratar esses dados e informar os titulares de forma clara;</li>
+  <li>conduzir seleções e gestão de pessoas <strong>sem discriminação</strong> por origem, raça, sexo, idade, deficiência, religião, orientação sexual ou qualquer outro critério ilícito;</li>
+  <li>tomar a <strong>decisão final</strong> sobre candidatos e colaboradores, revisando o resultado da inteligência artificial, e atender pedidos de revisão dos titulares;</li>
+  <li>pedir apenas os dados necessários à finalidade, em especial na admissão;</li>
+  <li>gerir os acessos dos seus usuários, desativando quem sai da empresa ou muda de função;</li>
+  <li>o conteúdo que publica (vagas, mural, avaliações, anotações) e a veracidade das informações.</li>
+</ul>
+
+<h2>6. Candidatos</h2>
+<ul>
+  <li>Ao se candidatar, você declara que as informações e o currículo enviados são seus e verdadeiros, e que aceita a Política de Privacidade, incluindo a análise do currículo por inteligência artificial.</li>
+  <li>Candidatar-se não garante entrevista nem contratação. A seleção é feita pela empresa que publicou a vaga.</li>
+  <li>Você pode pedir a correção ou exclusão dos seus dados conforme a Política de Privacidade.</li>
+</ul>
+
+<h2>7. Colaboradores</h2>
+<ul>
+  <li>O portal do colaborador é uma ferramenta de trabalho. Use-o com respeito e profissionalismo em comentários, respostas, avaliações e anotações.</li>
+  <li>Reuniões 1:1, PDI e feedback têm regras de visibilidade descritas na Política de Privacidade (por exemplo, notas privadas do gestor e avaliação cega até o encerramento do ciclo). Não tente contorná-las nem divulgar o conteúdo a quem não deveria vê-lo.</li>
+  <li>O mural é visível aos colegas da empresa. Não publique dados pessoais de terceiros nos comentários.</li>
+  <li>As regras internas da empresa continuam valendo. Estes Termos não alteram o seu contrato de trabalho.</li>
+</ul>
+
+<h2>8. Inteligência artificial</h2>
+<p>As notas, análises e recomendações geradas por IA são <strong>estimativas</strong> baseadas no que está no currículo e nos requisitos da vaga. Podem conter erros ou omissões e não substituem o julgamento humano. A plataforma não garante a precisão do resultado, e ele não deve ser o único critério de uma decisão que afete uma pessoa.</p>
+
+<h2>9. Conteúdo e propriedade intelectual</h2>
+<ul>
+  <li>O software, a marca, o design e os textos da plataforma pertencem a {{ legal.razao_social }}. O uso da plataforma não transfere esses direitos.</li>
+  <li>Os dados e conteúdos inseridos continuam sendo da empresa cliente ou de quem os criou. Você nos autoriza a armazená-los e tratá-los apenas para prestar o serviço, nos termos da Política de Privacidade.</li>
+</ul>
+
+<h2>10. Disponibilidade e suporte</h2>
+<p>Trabalhamos para manter a plataforma disponível e segura, mas ela pode ficar indisponível por manutenção, falhas de terceiros (como internet, hospedagem ou provedores) ou casos de força maior. Podemos alterar, melhorar ou descontinuar funcionalidades, avisando com antecedência razoável quando houver impacto relevante.</p>
+
+<h2>11. Limitação de responsabilidade</h2>
+<p>Na extensão permitida em lei, {{ legal.razao_social }} não responde por: decisões de contratação, desligamento ou avaliação tomadas pela empresa cliente; informações falsas fornecidas por usuários ou candidatos; uso indevido de acessos por culpa do usuário; nem por danos indiretos ou lucros cessantes. Nada neste item limita responsabilidades que a lei não permita limitar, como as decorrentes do Código de Defesa do Consumidor quando aplicável.</p>
+
+<h2>12. Suspensão e encerramento</h2>
+<p>Podemos suspender ou encerrar um acesso em caso de violação destes Termos, risco à segurança ou ordem legal, com aviso sempre que possível. A empresa cliente pode encerrar o uso conforme o contrato, e os dados serão tratados conforme a seção de retenção da Política de Privacidade.</p>
+
+<h2>13. Privacidade</h2>
+<p>O tratamento de dados pessoais segue a <a href="{{ url_for('public.privacidade') }}">Política de Privacidade</a>, parte integrante destes Termos.</p>
+
+<h2>14. Mudanças nos Termos</h2>
+<p>Podemos atualizar estes Termos. A versão e a data aparecem no topo, e mudanças relevantes serão comunicadas no site ou por e-mail. Continuar usando a plataforma depois da mudança significa concordar com a nova versão. Se você não concordar, pare de usá-la e fale com a empresa cliente.</p>
+
+<h2>15. Lei aplicável e foro</h2>
+<p>Estes Termos são regidos pelas leis do Brasil. Fica eleito o foro da comarca de {{ legal.foro }}, salvo regra legal que garanta ao consumidor ou ao titular o foro do seu domicílio.</p>
+
+<h2>16. Contato</h2>
+<div class="lg-cartao">
+  <p style="margin:0"><strong>{{ legal.razao_social }}</strong>{% if legal.cnpj %} · CNPJ {{ legal.cnpj }}{% endif %}</p>
+  <p style="margin:0"><a href="mailto:{{ legal.contato }}">{{ legal.contato }}</a></p>
+</div>
+{% endblock %}

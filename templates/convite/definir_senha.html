@@ -52,6 +52,7 @@
     </form>
   </div>
   <p class="cv-foot"><i class="fa-solid fa-lock" aria-hidden="true"></i> Sua senha é só sua: nem o RH consegue vê-la.</p>
+  <p class="cv-foot">Ao criar o acesso, você concorda com os <a href="{{ url_for('public.termos') }}" target="_blank" rel="noopener">Termos de Uso</a> e com a <a href="{{ url_for('public.privacidade') }}" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
 </div>
 <script src="{{ url_for('static', filename='js/convite.js') }}" defer></script>
 {% endblock %}
