@@ -7,7 +7,7 @@
 {% set sit = {'enviada': ('Enviada', 'text-emerald-600 dark:text-emerald-400'), 'pendente': ('Pendente', 'text-amber-600 dark:text-amber-400')} %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
     <div>
-        <a href="{{ url_for('feedback.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar</a>
+        <a href="{{ url_for('feedback.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2 dark:text-brand-400 dark:hover:text-brand-300"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar</a>
         <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ ciclo.titulo }}</h1>
         <p class="text-slate-500 dark:text-slate-400 text-sm">Prazo {{ br(ciclo.prazo) }} · {{ 'aberto' if aberto else 'encerrado' }}</p>
     </div>
@@ -21,16 +21,16 @@
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
     <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
         <thead class="bg-slate-50 dark:bg-slate-800/50"><tr>
-            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Colaborador</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Autoavaliação</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Gestor</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider dark:text-slate-400">Colaborador</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider dark:text-slate-400">Autoavaliação</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider dark:text-slate-400">Gestor</th>
             <th class="px-6 py-3"></th></tr></thead>
         <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
             {% for l in quadro %}
             <tr>
                 <td class="px-6 py-3 text-sm font-medium text-slate-900 dark:text-white">{{ l.nome }}</td>
                 {% for k in ('auto', 'gestor') %}<td class="px-6 py-3 text-sm {{ sit[l[k]][1] if l[k] else 'text-slate-400' }}">{{ sit[l[k]][0] if l[k] else 'Não se aplica' }}</td>{% endfor %}
-                <td class="px-6 py-3 text-right text-sm">{% if l.auto == 'enviada' or l.gestor == 'enviada' %}<a href="{{ url_for('feedback.ver_resultado', ciclo_id=ciclo.id, colaborador_id=l.colaborador_id) }}" class="text-brand-600 hover:text-brand-700">Ver</a>{% endif %}</td>
+                <td class="px-6 py-3 text-right text-sm">{% if l.auto == 'enviada' or l.gestor == 'enviada' %}<a href="{{ url_for('feedback.ver_resultado', ciclo_id=ciclo.id, colaborador_id=l.colaborador_id) }}" class="text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">Ver</a>{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>

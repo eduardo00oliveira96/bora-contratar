@@ -5,13 +5,13 @@
 {% set aguardando = adm.status == 'enviada_ao_rh' %}
 {% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
 <div class="mb-6">
-    <a href="{{ url_for('admissao.listar') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar para Admissões</a>
+    <a href="{{ url_for('admissao.listar') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2 dark:hover:text-brand-300"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar para Admissões</a>
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ candidato.nome or 'Candidato' }}</h1>
             <p class="text-slate-500 dark:text-slate-400 text-sm">{{ candidato.vaga_titulo or '' }} · {{ rotulos.get(adm.status, adm.status) }} · link até {{ adm.expira_em[8:10] }}/{{ adm.expira_em[5:7] }}/{{ adm.expira_em[:4] }}</p>
         </div>
-        <a href="{{ url_for('admin.candidato_detalhes', id=adm.candidatura_id) }}" class="text-sm text-brand-600 hover:text-brand-700 font-medium">Ver candidatura</a>
+        <a href="{{ url_for('admin.candidato_detalhes', id=adm.candidatura_id) }}" class="text-sm text-brand-600 hover:text-brand-700 font-medium dark:hover:text-brand-300">Ver candidatura</a>
     </div>
 </div>
 
@@ -31,7 +31,7 @@
                 {% if c.tipo == 'anexo' %}
                     {% if doc %}
                     <div class="flex flex-wrap items-center gap-3">
-                        <a href="{{ url_for('admissao.documento', id=adm.id, doc_id=doc.id) }}" target="_blank" rel="noopener" class="text-brand-600 hover:text-brand-700 font-medium"><i class="fa-solid fa-paperclip mr-1"></i> Abrir documento</a>
+                        <a href="{{ url_for('admissao.documento', id=adm.id, doc_id=doc.id) }}" target="_blank" rel="noopener" class="text-brand-600 hover:text-brand-700 font-medium dark:hover:text-brand-300"><i class="fa-solid fa-paperclip mr-1"></i> Abrir documento</a>
                         <span class="px-2 py-0.5 text-xs font-semibold rounded-full {{ 'bg-emerald-100 text-emerald-700' if doc.status == 'aprovado' else 'bg-red-100 text-red-700' if doc.status == 'rejeitado' else 'bg-slate-100 text-slate-600' }}">{{ {'aprovado': 'Aprovado', 'rejeitado': 'Rejeitado', 'pendente': 'Pendente'}[doc.status] }}</span>
                         {% if doc.motivo %}<span class="text-xs text-slate-500">{{ doc.motivo }}</span>{% endif %}
                     </div>
@@ -69,7 +69,7 @@
             </form>
             {% elif adm.status == 'concluida' %}
             <p class="text-sm text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-circle-check mr-1"></i> Admissão concluída{% if adm.concluida_em %} em {{ adm.concluida_em[8:10] }}/{{ adm.concluida_em[5:7] }}/{{ adm.concluida_em[:4] }}{% endif %}.</p>
-            {% if colaborador %}<a href="{{ url_for('colaborador.detalhe', id=colaborador.id) }}" class="inline-flex items-center mt-2 text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"><i class="fa-solid fa-user-check mr-1"></i> Ver colaborador</a>{% endif %}
+            {% if colaborador %}<a href="{{ url_for('colaborador.detalhe', id=colaborador.id) }}" class="inline-flex items-center mt-2 text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"><i class="fa-solid fa-user-check mr-1"></i> Ver colaborador</a>{% endif %}
             {% endif %}
 
             {% if adm.status != 'concluida' %}

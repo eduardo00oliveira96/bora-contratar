@@ -9,7 +9,7 @@
     </select>
     {% if modelos %}
     <p class="text-xs text-slate-400 mt-1">Dados e documentos que o candidato contratado precisará enviar.
-        <a href="{{ url_for('admissao.modelos_listar') }}" class="text-brand-600 hover:text-brand-700 font-medium">Gerenciar formulários</a></p>
+        <a href="{{ url_for('admissao.modelos_listar') }}" class="text-brand-600 hover:text-brand-700 font-medium dark:hover:text-brand-300">Gerenciar formulários</a></p>
     {% else %}
     <p class="text-sm text-amber-700 dark:text-amber-300 mt-1">Nenhum formulário cadastrado. Sem ele não dá para salvar.
         <a href="{{ url_for('admissao.modelos_listar') }}" class="font-medium underline">Criar formulário</a></p>

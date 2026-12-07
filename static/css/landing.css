@@ -7,7 +7,7 @@
   --line-2: rgba(222, 230, 245, 0.16);
   --ink: #eef2f7;
   --ink-soft: #9aa6b8;
-  --ink-faint: #6f7b8f;
+  --ink-faint: #5d6a7e;
   --accent: #f26b1d;
   --accent-hi: #ff8340;
   --accent-ink: #1a0b02;
@@ -452,6 +452,7 @@ html:has(.lp) { scroll-padding-top: calc(var(--bar-h, 60px) + 16px); scrollbar-c
 
 .lp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; padding: 2rem var(--gutter); border-top: 1px solid var(--line); font-size: .85rem; color: var(--ink-faint); }
 .lp-foot nav { display: flex; gap: 1.4rem; }
+.lp-foot nav a { padding: .6rem .2rem; }
 .lp-foot nav a:hover { color: var(--ink); }
 .lp-foot p { margin: 0 0 0 auto; }
 

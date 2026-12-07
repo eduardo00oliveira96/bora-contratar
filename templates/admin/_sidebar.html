@@ -27,10 +27,10 @@
       </span>
       <span class="sidebar-logo-text min-w-0 leading-tight">
         <span class="block text-[15px] font-bold tracking-tight whitespace-nowrap">Bora<span class="font-light text-slate-300">Contratar</span></span>
-        {% if empresa %}<span class="block text-[11px] text-slate-500 truncate">{{ empresa }}</span>{% endif %}
+        {% if empresa %}<span class="block text-xs text-slate-400 truncate">{{ empresa }}</span>{% endif %}
       </span>
     </a>
-    <button type="button" data-sidebar-close class="md:hidden text-slate-400 hover:text-white transition-colors p-2 -mr-2" aria-label="Fechar menu">
+    <button type="button" data-sidebar-close class="md:hidden text-slate-400 hover:text-white transition-colors p-2.5 -mr-2.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center" aria-label="Fechar menu">
       <i class="fa-solid fa-xmark text-lg"></i>
     </button>
     <button type="button" id="sidebar-collapse" class="hidden md:flex text-slate-500 hover:text-white transition-colors p-2 -mr-2 rounded-lg hover:bg-white/5"
@@ -43,7 +43,7 @@
   <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1 sb-scroll" aria-label="Seções">
     {% for secao in menu_admin.secoes %}
       {% if secao.titulo %}
-      <p class="sidebar-section-title pt-5 pb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">{{ secao.titulo }}</p>
+      <p class="sidebar-section-title pt-5 pb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400">{{ secao.titulo }}</p>
       {% elif not loop.first %}
       <div class="pt-3"></div>
       {% endif %}

@@ -6,7 +6,7 @@
 {% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
 {% set data_br = colab.data_inicio[8:10] ~ '/' ~ colab.data_inicio[5:7] ~ '/' ~ colab.data_inicio[:4] if colab.data_inicio else '-' %}
 <div class="mb-6">
-    <a href="{{ url_for('colaborador.listar') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar</a>
+    <a href="{{ url_for('colaborador.listar') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2 dark:text-brand-400 dark:hover:text-brand-300"><i class="fa-solid fa-arrow-left mr-2"></i> Voltar</a>
     <div class="flex flex-wrap items-center gap-3">
         <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ colab.nome }}</h1>
         <span class="px-2 py-1 text-xs font-semibold rounded-full {{ 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' if colab.status == 'ativo' else 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400' }}">{{ rotulos.get(colab.status, colab.status) }}</span>
@@ -53,13 +53,13 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <h2 class="font-bold text-slate-900 dark:text-white mb-2 text-lg">Origem</h2>
             <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Contratado pelo processo seletivo.</p>
-            {% if rh %}<a href="{{ url_for('admin.candidato_detalhes', id=colab.candidatura_id) }}" class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"><i class="fa-solid fa-id-card mr-1"></i> Ver candidatura</a>{% endif %}
+            {% if rh %}<a href="{{ url_for('admin.candidato_detalhes', id=colab.candidatura_id) }}" class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"><i class="fa-solid fa-id-card mr-1"></i> Ver candidatura</a>{% endif %}
         </div>
         {% endif %}
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="font-bold text-slate-900 dark:text-white text-lg">Reuniões 1:1</h2>
-                {% if colab.status == 'ativo' %}<a href="{{ url_for('reuniao.nova', colaborador_id=colab.id) }}" class="text-sm text-brand-600 hover:text-brand-700 font-medium">Agendar</a>{% endif %}
+                {% if colab.status == 'ativo' %}<a href="{{ url_for('reuniao.nova', colaborador_id=colab.id) }}" class="text-sm text-brand-600 hover:text-brand-700 font-medium dark:text-brand-400 dark:hover:text-brand-300">Agendar</a>{% endif %}
             </div>
             <ul class="space-y-2 text-sm">
                 {% for r in reunioes %}<li><a href="{{ url_for('reuniao.detalhe', id=r.id) }}" class="flex justify-between text-slate-700 dark:text-slate-300 hover:text-brand-600"><span>{{ r.data[8:10] }}/{{ r.data[5:7] }}/{{ r.data[:4] }}</span><span class="text-slate-500">{{ reuniao_rotulos[r.status] }}</span></a></li>
@@ -68,8 +68,8 @@
         </div>
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <h2 class="font-bold text-slate-900 dark:text-white mb-2 text-lg">PDI</h2>
-            {% if pdi %}<a href="{{ url_for('pdi.detalhe', id=pdi.id) }}" class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"><i class="fa-solid fa-seedling mr-1"></i> {{ pdi.titulo }}</a>
-            {% elif colab.status == 'ativo' %}<p class="text-sm text-slate-500 dark:text-slate-400 mb-2">Sem PDI ativo.</p><a href="{{ url_for('pdi.novo', colaborador_id=colab.id) }}" class="text-sm text-brand-600 hover:text-brand-700 font-medium">Criar PDI</a>
+            {% if pdi %}<a href="{{ url_for('pdi.detalhe', id=pdi.id) }}" class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"><i class="fa-solid fa-seedling mr-1"></i> {{ pdi.titulo }}</a>
+            {% elif colab.status == 'ativo' %}<p class="text-sm text-slate-500 dark:text-slate-400 mb-2">Sem PDI ativo.</p><a href="{{ url_for('pdi.novo', colaborador_id=colab.id) }}" class="text-sm text-brand-600 hover:text-brand-700 font-medium dark:text-brand-400 dark:hover:text-brand-300">Criar PDI</a>
             {% else %}<p class="text-sm text-slate-500 dark:text-slate-400">Sem PDI ativo.</p>{% endif %}
         </div>
         {% if rh and colab.status == 'ativo' %}

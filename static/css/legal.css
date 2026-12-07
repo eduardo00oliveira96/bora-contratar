@@ -9,7 +9,7 @@
 .legal li { margin: .3rem 0; }
 .legal a { color: #c2410c; text-decoration: underline; text-underline-offset: 2px; }
 .legal .lg-meta { font-size: .875rem; color: #64748b; margin-bottom: 1.5rem; }
-.legal .lg-back { display: inline-block; margin-bottom: 1.25rem; font-weight: 600; text-decoration: none; }
+.legal .lg-back { display: inline-block; margin-bottom: .75rem; padding: .6rem .25rem; font-weight: 600; text-decoration: none; }
 .legal .lg-resumo { background: var(--lg-soft); border: 1px solid var(--lg-line); border-radius: 14px; padding: 1rem 1.25rem; margin: 1.25rem 0; }
 .legal .lg-resumo p { margin: 0 0 .5rem; font-weight: 700; color: var(--lg-head); }
 .legal .lg-resumo ul { margin: 0; }

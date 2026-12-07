@@ -5,7 +5,7 @@
 {% block content %}
 <div class="mb-6">
     <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ 'Meu PDI' if g.usuario.papel == 'colaborador' else 'PDI' }}</h1>
-    <p class="text-slate-500 dark:text-slate-400 text-sm">{% if g.usuario.papel == 'colaborador' %}Seu plano de desenvolvimento: metas, prazos e andamento.{% else %}Plano de desenvolvimento individual. Para criar, abra o colaborador em Pessoas e use "Criar PDI".{% endif %}</p>
+    <p class="text-slate-500 dark:text-slate-400 text-sm">{% if g.usuario.papel == 'colaborador' %}Seu plano de desenvolvimento: metas, prazos e andamento.{% else %}Plano de desenvolvimento individual. Para criar, abra o colaborador em Pessoas › Colaboradores e use "Criar PDI".{% endif %}</p>
 </div>
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
     {% for p in pdis %}
