@@ -1029,3 +1029,9 @@ ALTER TABLE feedback_avaliacoes ADD CONSTRAINT fk_feedback_avaliacoes_colaborado
     FOREIGN KEY (colaborador_id, tenant_id) REFERENCES colaboradores (id, tenant_id) ON DELETE CASCADE;
 ALTER TABLE feedback_avaliacoes ADD CONSTRAINT fk_feedback_avaliacoes_avaliador_tenant
     FOREIGN KEY (avaliador_id, tenant_id) REFERENCES usuarios (id, tenant_id);
+
+-- ===== 029: recuperacao de senha =====
+-- Cada usuário tem no máximo um link ativo (pedir outro invalida o anterior).
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS reset_hash text;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS reset_expira_em timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_usuarios_reset ON usuarios(reset_hash) WHERE reset_hash IS NOT NULL;

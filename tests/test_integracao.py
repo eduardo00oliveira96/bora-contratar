@@ -1,4 +1,5 @@
 """Fluxos que dependem do banco. Criam uma empresa temporária no projeto do .env e a apagam no fim."""
+import hashlib
 import io
 import re
 import secrets
@@ -1437,3 +1438,58 @@ def test_paginas_juridicas_publicas(app):
     assert t.status_code == 200 and p.status_code == 200
     assert "Termos de Uso" in t.get_data(as_text=True) and "Encarregado" in p.get_data(as_text=True)
     assert "/termos" in p.get_data(as_text=True) and "/privacidade" in t.get_data(as_text=True)
+
+
+@pytest.fixture
+def migration_029(banco):
+    try:
+        banco.table("usuarios").select("reset_hash").limit(1).execute()
+    except Exception as e:
+        pytest.skip(f"aplique supabase/migrations/029_recuperacao_senha.sql ({str(e)[:60]})")
+
+
+def test_recuperacao_de_senha(app, banco, empresa, migration_029, monkeypatch):
+    import re
+    import routes.recuperacao as rec
+
+    email = f"rec-{secrets.token_hex(3)}@x.com"
+    auth_id = "00000000-0000-0000-0000-" + secrets.token_hex(6)
+    uid = banco.table("usuarios").insert({"tenant_id": empresa["tenant"], "nome": "Rita Souza", "email": email.upper(), "papel": "rh",
+                                          "auth_user_id": auth_id}).execute().data[0]["id"]
+    enviados, trocas = [], []
+    monkeypatch.setattr(rec, "enviar_email", lambda para, assunto, corpo: enviados.append((para, assunto, corpo)))
+    monkeypatch.setattr(rec, "_atualizar_senha_auth", lambda a, s: trocas.append((a, s)) or True)
+    c = app.test_client()
+    c.application.config["WTF_CSRF_ENABLED"] = False
+    try:
+        # e-mail desconhecido: mesma resposta, nada enviado
+        r = c.post("/recuperar/", data={"email": "ninguem@x.com"})
+        assert r.status_code == 200 and "Confira o seu e-mail" in r.get_data(as_text=True) and not enviados
+        # e-mail conhecido (maiúsculas não importam): link enviado ao endereço cadastrado
+        r = c.post("/recuperar/", data={"email": email})
+        assert "Confira o seu e-mail" in r.get_data(as_text=True) and len(enviados) == 1 and enviados[0][0] == email.upper()
+        token = re.search(r"/recuperar/([A-Za-z0-9_-]{20,})", enviados[0][2]).group(1)
+        # pedido repetido em seguida é ignorado (intervalo mínimo)
+        c.post("/recuperar/", data={"email": email})
+        assert len(enviados) == 1
+        assert "Criar nova senha" in c.get(f"/recuperar/{token}").get_data(as_text=True)
+        assert c.get("/recuperar/" + "x" * 43).status_code == 410
+        # senha fraca e senhas diferentes não trocam nada
+        assert "Senha fraca" in c.post(f"/recuperar/{token}", data={"senha": "abc", "confirmar": "abc"}).get_data(as_text=True)
+        assert "não são iguais" in c.post(f"/recuperar/{token}", data={"senha": "Senha#Forte1", "confirmar": "outra"}).get_data(as_text=True)
+        assert not trocas
+        # senha boa: troca no Auth, link morre, aviso de alteração é enviado
+        r = c.post(f"/recuperar/{token}", data={"senha": "Senha#Forte1", "confirmar": "Senha#Forte1"})
+        assert r.status_code == 302 and trocas == [(auth_id, "Senha#Forte1")]
+        assert c.get(f"/recuperar/{token}").status_code == 410
+        assert enviados[-1][1] == "Sua senha foi alterada"
+        # link vencido não abre
+        banco.table("usuarios").update({"reset_hash": hashlib.sha256(b"velho").hexdigest(), "reset_expira_em": "2020-01-01T00:00:00+00:00"}).eq("id", uid).execute()
+        assert c.get("/recuperar/velho").status_code == 410
+        # usuário desativado não recebe link
+        banco.table("usuarios").update({"ativo": False, "reset_expira_em": None, "reset_hash": None}).eq("id", uid).execute()
+        n = len(enviados)
+        c.post("/recuperar/", data={"email": email})
+        assert len(enviados) == n
+    finally:
+        c.application.config["WTF_CSRF_ENABLED"] = True

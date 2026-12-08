@@ -24,6 +24,7 @@ from routes.admissao import admissao_bp
 from routes.admissao_publica import admissao_publica_bp
 from routes.colaborador import colaborador_bp
 from routes.convite import convite_bp
+from routes.recuperacao import recuperar_bp
 from routes.espaco import espaco_bp
 from routes.feedback import feedback_bp
 from routes.mural import mural_bp
@@ -142,6 +143,7 @@ def create_app():
     app.register_blueprint(admissao_publica_bp)
     app.register_blueprint(colaborador_bp, url_prefix='/admin/colaboradores')
     app.register_blueprint(convite_bp)
+    app.register_blueprint(recuperar_bp)
     app.register_blueprint(espaco_bp, url_prefix='/espaco')
     app.register_blueprint(mural_bp, url_prefix='/mural')
     app.register_blueprint(reuniao_bp, url_prefix='/reunioes')
