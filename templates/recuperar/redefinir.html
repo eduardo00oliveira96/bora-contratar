@@ -1,0 +1,28 @@
+{% extends "admissao/_base.html" %}
+{% block title %}Criar nova senha{% endblock %}
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/convite.css') }}" />
+{% endblock %}
+{% block conteudo %}
+<div class="cv-wrap">
+  <div class="cv-card">
+    <div class="cv-hero">
+      <div class="cv-logo"><i class="fa-solid fa-key" aria-hidden="true"></i></div>
+      <h1>Criar nova senha</h1>
+      <p>{% if empresa %}{{ empresa.nome }} · {% endif %}Escolha uma senha que só você saiba. Ela vale a partir de agora.</p>
+    </div>
+
+    <form method="POST" class="cv-body" autocomplete="off" data-convite novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="cv-login"><i class="fa-regular fa-envelope" aria-hidden="true"></i><span>Seu login:</span><b>{{ usuario.email }}</b></div>
+
+      {% include "convite/_campos_senha.html" %}
+
+      <button type="submit" class="pt-btn pt-btn--full cv-submit" data-enviar><span>Salvar nova senha</span></button>
+    </form>
+  </div>
+  <p class="cv-foot"><i class="fa-solid fa-lock" aria-hidden="true"></i> Este link só funciona uma vez.</p>
+</div>
+<script src="{{ url_for('static', filename='js/convite.js') }}" defer></script>
+{% endblock %}

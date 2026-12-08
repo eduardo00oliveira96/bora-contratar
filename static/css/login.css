@@ -77,3 +77,6 @@
   .lg-side { min-height: 100svh; background: radial-gradient(70% 40% at 80% 0%, rgba(242, 107, 29, .14), transparent 70%); }
   .lg-copy { text-align: center; }
 }
+.lg-esqueci { margin: .5rem 0 0; font-size: .875rem; text-align: right; }
+.lg-esqueci a { color: var(--ink, inherit); text-decoration: underline; text-underline-offset: 3px; padding: .4rem 0; display: inline-block; }
+.lg-esqueci a:hover { opacity: .75; }

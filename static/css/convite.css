@@ -69,3 +69,10 @@
 .cv-submit:disabled { opacity: .5; cursor: not-allowed; }
 .cv-foot { text-align: center; font-size: .8rem; color: var(--ink-faint); display: flex; gap: .4rem; justify-content: center; align-items: center; margin-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { .cv-meter__bar i, .cv-input input, .cv-eye { transition: none; } }
+
+/* Recuperação de senha */
+.cv-nota { margin: 0; padding: .8rem 1rem; border-radius: 12px; background: var(--bg); border: 1px solid var(--line-2); color: var(--ink-soft); font-size: .92rem; line-height: 1.5; }
+a.cv-submit { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.cv-voltar { text-align: center; color: var(--ink-soft); font-size: .92rem; padding: .6rem; text-decoration: underline; text-underline-offset: 3px; }
+.cv-voltar:hover { color: var(--ink); }
+.cv-hero b { overflow-wrap: anywhere; }

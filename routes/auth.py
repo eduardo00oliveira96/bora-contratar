@@ -66,6 +66,23 @@ def _remover_auth_user(auth_user_id):
         logger.error("Falha ao remover auth user órfão %s: %s", auth_user_id, e)
 
 
+def _atualizar_senha_auth(auth_user_id, senha):
+    """Troca a senha no Supabase Auth (API admin). True se deu certo."""
+    try:
+        resp = requests.put(
+            f"{SUPABASE_URL}/auth/v1/admin/users/{auth_user_id}",
+            json={"password": senha},
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"},
+            timeout=15,
+        )
+    except requests.RequestException as e:
+        logger.error("Falha ao trocar a senha de %s: %s", auth_user_id, e)
+        return False
+    if resp.status_code != 200:
+        logger.error("Erro ao trocar a senha: HTTP %s", resp.status_code)
+    return resp.status_code == 200
+
+
 def is_safe_url(target):
     # O navegador trata "\" como "/": "/\evil.com" viraria "//evil.com"
     if not target or "\\" in target or any(ord(c) < 32 for c in target):
