@@ -31,7 +31,7 @@ CATALOGO = (
     Permissao("candidatos.decidir", "Candidatos", "Mudar status, recusar, contratar e usar o banco de talentos",
               ("admin.candidato_status", "admin.candidato_selecionar", "admin.candidato_observacoes",
                "admin.banco_talentos_vincular", "admin.reprocessar_candidatura", "admin.candidaturas_recusar*",
-               "public.candidato_reprocessar_ia", "entrevista.contratar")),
+               "public.candidato_reprocessar_ia", "admin.candidato_teste_enviar", "entrevista.contratar")),
     Permissao("candidatos.anonimizar", "Candidatos", "Anonimizar candidato (LGPD)", ("admin.candidato_anonimizar",)),
     Permissao("entrevistas.gerenciar", "Entrevistas", "Agenda, etapas e avaliação das entrevistas",
               ("admin.entrevistas_listar", "entrevista.agenda", "entrevista.pipeline", "entrevista.configurar",

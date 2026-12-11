@@ -1,6 +1,7 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from flask import current_app, has_app_context
 from pydantic import BaseModel, Field, ValidationError
 from typing import List, Literal
 from dotenv import load_dotenv
@@ -68,6 +69,9 @@ def avaliar_cv(texto_cv: str, dados_vaga: dict, candidatura_id: str, tenant_id: 
             tenant_id=tenant_id,
         )
         logger.info(f"Candidatura {candidatura_id} avaliada: nota {resposta.nota}, recomendação {resposta.recomendacao}")
+        if resposta.recomendacao == "Entrevistar" and tenant_id:
+            from services.teste_comportamental import disparar_automatico  # só age se a empresa ligou o modo automático
+            disparar_automatico(candidatura_id, tenant_id)
         return True
 
     except ValidationError as e:
@@ -88,9 +92,15 @@ _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="avaliar-cv")
 
 def avaliar_em_segundo_plano(texto_cv, dados_vaga, candidatura_id, tenant_id=None):
     """Enfileira a avaliação e volta na hora. Qualquer falha vira status de erro na candidatura."""
+    app = current_app._get_current_object() if has_app_context() else None  # o e-mail do teste precisa do app
+
     def tarefa():
         try:
-            avaliar_cv(texto_cv, dados_vaga, candidatura_id, tenant_id=tenant_id)
+            if app:
+                with app.app_context():
+                    avaliar_cv(texto_cv, dados_vaga, candidatura_id, tenant_id=tenant_id)
+            else:
+                avaliar_cv(texto_cv, dados_vaga, candidatura_id, tenant_id=tenant_id)
         except Exception as e:
             logger.error("Erro na avaliação de IA em background: %s", e, exc_info=True)
             try:

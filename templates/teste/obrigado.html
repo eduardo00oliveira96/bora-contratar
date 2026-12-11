@@ -1,0 +1,9 @@
+{% extends "admissao/_base.html" %}
+{% block title %}Respostas enviadas{% endblock %}
+{% block conteudo %}
+<div class="pt-card adm-card adm-centro">
+  <i class="fa-solid fa-circle-check adm-icone" aria-hidden="true"></i>
+  <h1>Respostas enviadas</h1>
+  <p>Obrigado! {% if empresa %}A equipe da {{ empresa.nome }}{% else %}A equipe de recrutamento{% endif %} já recebeu o seu teste e entrará em contato sobre os próximos passos.</p>
+</div>
+{% endblock %}

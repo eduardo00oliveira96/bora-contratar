@@ -293,6 +293,32 @@
 
         <!-- Direito de apagar (LGPD) -->
         {% if candidato.nome != 'Candidato anonimizado' and candidato.status != 'Contratado' %}
+        {% if modo_teste != 'desligado' %}
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors">
+            <h3 class="font-bold text-slate-900 dark:text-white mb-2 text-lg">Teste comportamental</h3>
+            {% if teste and teste.status == 'respondido' %}
+            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Respondido em {{ teste.respondido_em[:10] }}. Informativo: não entra na nota.</p>
+            {% for p, rotulo in perfis.items() %}
+            {% set n = teste.resultado.get(p, 0) %}
+            <div class="mb-2">
+                <div class="flex justify-between text-sm text-slate-700 dark:text-slate-300"><span>{{ rotulo }}{% if p in dominantes %} <strong>(predominante)</strong>{% endif %}</span><span>{{ n }}/15</span></div>
+                <progress class="w-full h-2" max="15" value="{{ n }}" aria-label="{{ rotulo }}">{{ n }}</progress>
+            </div>
+            {% endfor %}
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">{% for p in dominantes %}{{ perfis[p] }}: {{ perfis_descricao[p] }}.{% if not loop.last %} {% endif %}{% endfor %}</p>
+            {% else %}
+            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">{% if teste %}Enviado em {{ teste.enviado_em[:10] }}, aguardando resposta (vale até {{ teste.expira_em[:10] }}).{% else %}Ainda não enviado.{% endif %}</p>
+            <form method="POST" action="{{ url_for('admin.candidato_teste_enviar', id=candidato.id) }}" data-loading="Enviando...">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl"><i class="fa-solid fa-paper-plane mr-1"></i> {{ 'Reenviar por e-mail e gerar WhatsApp' if teste else 'Enviar por e-mail e gerar WhatsApp' }}</button>
+            </form>
+            {% if wa_url %}
+            <a href="{{ wa_url }}" target="_blank" rel="noopener" class="inline-block mt-3 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl"><i class="fa-brands fa-whatsapp mr-1"></i> Abrir WhatsApp com a mensagem</a>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% endif %}
+
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-900/50 p-6 transition-colors">
             <h3 class="font-bold text-slate-900 dark:text-white mb-2 text-lg">Apagar dados pessoais</h3>
             <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Atende a pedido de exclusão do candidato (LGPD).</p>

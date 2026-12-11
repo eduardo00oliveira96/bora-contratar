@@ -1,5 +1,5 @@
 import logging
-from flask import Blueprint, render_template, request, flash, redirect, url_for, g
+from flask import Blueprint, render_template, request, flash, redirect, url_for, g, session
 from src.decorators import login_required, role_required
 from src.json_utils import lista_de_texto
 from src.validacao import url_http, cor_hex, uf as uf_valida, cep as cep_valido
@@ -42,6 +42,9 @@ from models.recusa import (MENSAGEM_PADRAO, carregar_recusaveis, recusar_em_lote
                            listar_modelos as listar_modelos_recusa, salvar_modelo, excluir_modelo)
 from services.upload_curriculo import get_curriculo_url
 from models.candidato import anonimizar_candidato
+from database.conexao_supabase import get_tenant_id
+from models.teste_comportamental import PERFIS, DESCRICAO as PERFIS_DESCRICAO, do_candidato, dominantes
+from services.teste_comportamental import enviar_teste
 from services.upload_imagem import upload_imagem_empresa
 from services.obter_dados_vaga import obter_dados_vaga
 from ai.agente_avaliar_cv import avaliar_em_segundo_plano
@@ -353,8 +356,28 @@ def candidato_detalhes(id):
     gaps = lista_de_texto(candidato.get('gaps_atencao'))
 
     admissao = get_admissao_da_candidatura(str(id)) if candidato.get('status') == 'Contratado' else None
+    tenant_id = get_tenant_id()
+    modo_teste = (get_empresa_by_tenant_id(tenant_id) or {}).get("teste_comportamental", "desligado")
+    teste = do_candidato(str(id), tenant_id) if modo_teste != "desligado" else None
+    wa = session.get("teste_wa")
+    wa_url = session.pop("teste_wa").get("url") if wa and wa.get("id") == str(id) else None
     return render_template('admin/candidato_detalhes.html', candidato=candidato, fortes=fortes, gaps=gaps,
-                           admissao=admissao, admissao_rotulos=ADMISSAO_ROTULO)
+                           admissao=admissao, admissao_rotulos=ADMISSAO_ROTULO, modo_teste=modo_teste, teste=teste, wa_url=wa_url,
+                           perfis=PERFIS, perfis_descricao=PERFIS_DESCRICAO, dominantes=dominantes((teste or {}).get("resultado")))
+
+
+@admin_bp.route('/candidato/<uuid:id>/teste', methods=['POST'])
+@role_required('admin', 'rh', 'superadmin')
+def candidato_teste_enviar(id):
+    tenant_id = get_tenant_id()
+    if (get_empresa_by_tenant_id(tenant_id) or {}).get("teste_comportamental", "desligado") == "desligado":
+        flash("O teste comportamental está desligado nas configurações da empresa.", "warning")
+        return redirect(url_for('admin.candidato_detalhes', id=id))
+    ok, mensagem, wa = enviar_teste(str(id), tenant_id)
+    flash(("Teste enviado: " if ok else "Não foi possível enviar: ") + mensagem + ".", "success" if ok else "error")
+    if wa:
+        session["teste_wa"] = {"id": str(id), "url": wa}  # o link do WhatsApp só existe agora (o token não fica guardado)
+    return redirect(url_for('admin.candidato_detalhes', id=id))
 
 
 @admin_bp.route('/candidato/<uuid:id>/anonimizar', methods=['POST'])
@@ -754,6 +777,10 @@ def configurar_empresa():
                 elif not precisao:
                     flash("Não foi possível localizar o endereço no mapa. Confira rua, cidade e UF; "
                           "até lá, a empresa não aparece no filtro por distância.", "warning")
+
+        modo_teste = request.form.get('teste_comportamental')
+        if modo_teste in ('desligado', 'manual', 'automatico') and modo_teste != atual.get('teste_comportamental', 'desligado'):
+            data["teste_comportamental"] = modo_teste  # só envia a coluna quando muda (antes da migração 037 ela não existe)
 
         logger.info(f"Tentando atualizar empresa para tenant {tenant_id}")
         

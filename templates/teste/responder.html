@@ -1,0 +1,23 @@
+{% extends "admissao/_base.html" %}
+{% block title %}Teste de perfil{% endblock %}
+{% block conteudo %}
+<div class="pt-card adm-card">
+  <h1>Teste de perfil comportamental</h1>
+  <p>{% if empresa %}{{ empresa.nome }} · {% endif %}São {{ questoes|length }} perguntas rápidas. Em cada uma, escolha a frase que <strong>mais</strong> combina com você. Não há resposta certa ou errada.</p>
+  <p class="adm-nota">Suas respostas são vistas só pela equipe de recrutamento e servem como informação a mais na conversa: elas não definem sozinhas se você segue no processo.</p>
+  {% if erro %}<p role="alert" class="adm-erro">{{ erro }}</p>{% endif %}
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for enunciado, opcoes in questoes %}
+    {% set q = loop.index0 %}
+    <fieldset class="my-6 border-0 p-0">
+      <legend><strong>{{ loop.index }}. {{ enunciado }}</strong></legend>
+      {% for perfil, frase in opcoes %}
+      <label class="block py-1.5"><input type="radio" name="q{{ q }}" value="{{ loop.index0 }}" required {% if marcadas['q' ~ q] == loop.index0|string %}checked{% endif %}> {{ frase }}</label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <button type="submit" class="pt-btn pt-btn--full">Enviar respostas</button>
+  </form>
+</div>
+{% endblock %}

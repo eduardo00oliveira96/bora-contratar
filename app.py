@@ -32,6 +32,7 @@ from routes.espaco import espaco_bp
 from routes.feedback import feedback_bp
 from routes.pesquisa import pesquisa_bp
 from routes.grupos import grupo_bp
+from routes.teste_publico import teste_bp
 from routes.mural import mural_bp
 from routes.pdi import pdi_bp
 from routes.reuniao import reuniao_bp
@@ -195,6 +196,7 @@ def create_app():
     app.register_blueprint(feedback_bp, url_prefix='/feedback')
     app.register_blueprint(pesquisa_bp, url_prefix='/pesquisas')
     app.register_blueprint(grupo_bp, url_prefix='/grupos')
+    app.register_blueprint(teste_bp)
 
     return app
 
