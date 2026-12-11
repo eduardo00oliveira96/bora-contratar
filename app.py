@@ -42,17 +42,18 @@ csrf = CSRFProtect()
 
 # Política de segurança de conteúdo. Os scripts inline recebem um nonce por requisição
 # (CSP3: a presença do nonce faz o navegador ignorar 'unsafe-inline' em script-src),
-# então 'unsafe-inline' não é mais necessário para scripts. Estilos inline continuam
-# liberados porque não executam código. A política também bloqueia plugins, <base>
+# então 'unsafe-inline' não é mais necessário para scripts. Estilos: só os <style> com nonce
+# e arquivos .css (o Tailwind é compilado em static/css/tailwind.css: npm run css); style="" inline não vale.
+# A política também bloqueia plugins, <base>
 # forjado, envio de formulários para fora e a incorporação do site em páginas de
 # terceiros (clickjacking).
 def montar_csp(nonce):
     return "; ".join([
         "default-src 'self'",
-        f"script-src 'self' 'nonce-{nonce}' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
+        f"script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
         "script-src-attr 'none'",
         "worker-src 'self' blob:",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
+        f"style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
         "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
         "img-src 'self' data: https:",
         "connect-src 'self'",

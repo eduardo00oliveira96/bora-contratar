@@ -122,7 +122,7 @@
             </div>
 
             <div id="salario_container"
-                style="display: {{ 'block' if vaga and vaga.divulgar_salario else 'none' }};">
+                class="{{ '' if vaga and vaga.divulgar_salario else 'hidden' }}">
                 <label for="salario"
                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 transition-colors">Valor do
                     Salário</label>

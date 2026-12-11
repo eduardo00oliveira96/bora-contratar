@@ -128,7 +128,7 @@
             {% if t.nota %}
             <div class="flex items-center gap-2">
               <div class="w-16 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                <div class="h-full rounded-full {% if t.nota >= 80 %}bg-emerald-500{% elif t.nota >= 70 %}bg-brand-500{% elif t.nota >= 50 %}bg-amber-500{% else %}bg-red-500{% endif %}" style="width: {{ t.nota }}%"></div>
+                <div class="h-full rounded-full {% if t.nota >= 80 %}bg-emerald-500{% elif t.nota >= 70 %}bg-brand-500{% elif t.nota >= 50 %}bg-amber-500{% else %}bg-red-500{% endif %}" data-w="{{ t.nota }}"></div>
               </div>
               <span class="text-sm font-bold {% if t.nota >= 80 %}text-emerald-600 dark:text-emerald-400{% elif t.nota >= 70 %}text-brand-600 dark:text-brand-400{% elif t.nota >= 50 %}text-amber-600 dark:text-amber-400{% else %}text-red-600 dark:text-red-400{% endif %}">
                 {{ t.nota }}

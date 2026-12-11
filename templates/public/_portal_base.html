@@ -16,7 +16,7 @@
 {% macro lum(c) %}{{ 0.2126 * (c[1:3]|int(base=16) / 255) ** 2.2 + 0.7152 * (c[3:5]|int(base=16) / 255) ** 2.2 + 0.0722 * (c[5:7]|int(base=16) / 255) ** 2.2 }}{% endmacro %}
 {% set l1 = lum(marca)|float %}{% set l2 = lum(marca2)|float %}
 {% macro tinta(l) %}{{ '#ffffff' if 1.05 / (l + 0.05) >= (l + 0.05) / 0.062 else '#111827' }}{% endmacro %}
-<style>
+<style nonce="{{ csp_nonce }}">
   .pt {
     --brand: {{ marca }};
     --brand-ink: {{ tinta(l1) }};

@@ -4,7 +4,7 @@
 {% block head %}
 {{ super() }}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<style>
+<style nonce="{{ csp_nonce }}">
 .obs-textarea {
   resize: vertical;
   min-height: 120px;

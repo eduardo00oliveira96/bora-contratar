@@ -61,7 +61,7 @@
                 {% if nota >= 70 %}bg-emerald-500
                 {% elif nota < 50 %}bg-red-500
                 {% else %}bg-amber-500{% endif %}"
-                style="width: {{ nota }}%"></div>
+                data-w="{{ nota }}"></div>
             </div>
             {% else %}
             <span class="text-xs text-slate-400 dark:text-slate-500 italic">Pendente</span>

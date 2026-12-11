@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csp-nonce" content="{{ csp_nonce }}">
     <title>{% block title %}Bora Contratar{% endblock %}</title>
     {% block meta %}
     <meta name="description" content="Plataforma de recrutamento e seleção inteligente.">
@@ -14,8 +15,9 @@
     {% endblock %}
     <!-- Favicon -->
     <link rel="icon" href="{{ url_for('static', filename='Logo-maleta.png') }}" type="image/png">
-    <!-- Tailwind CSS (CDN para MVP, idealmente usar PostCSS em prod) -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind compilado (npm run css); config em tailwind.config.js -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ajax-nav.css') }}">
     <!-- Navegação AJAX + skeleton: precisa vir antes dos scripts das páginas -->
     <script src="{{ url_for('static', filename='js/ajax-nav.js') }}"></script>
     <!-- Google Fonts (Inter) -->
@@ -25,32 +27,7 @@
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <script nonce="{{ csp_nonce }}">
-        tailwind.config = {
-            darkMode: 'media',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#fff7ed',   // orange-50
-                            100: '#ffedd5',  // orange-100
-                            300: '#fdba74',  // orange-300 (texto em fundo escuro)
-                            400: '#fb923c',  // orange-400 (texto em fundo escuro)
-                            500: '#f97316',  // orange-500
-                            600: '#c2410c',  // orange-700: texto branco sobre ele passa de 5:1 (AA)
-                            700: '#9a3412',  // orange-800 (hover)
-                            800: '#7c2d12',  // orange-900
-                            900: '#7c2d12',  // orange-900
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
+    <style nonce="{{ csp_nonce }}">
         body {
             font-family: 'Inter', sans-serif;
             background-color: #f8fafc;

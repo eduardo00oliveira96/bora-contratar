@@ -48,7 +48,7 @@
         <a href="{{ url_for('pdi.detalhe', id=pd.pdi.id) if pd else url_for('pdi.listar_pdis') }}" class="{{ card }} !p-4 flex items-center gap-4 min-h-[88px] hover:border-brand-400 hover:shadow transition">
             <span class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl flex-shrink-0"><i class="fa-solid fa-seedling" aria-hidden="true"></i></span>
             <span class="min-w-0 flex-1"><span class="block font-semibold text-slate-900 dark:text-white">Meu PDI</span>
-                {% if pd %}<span class="block mt-1.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow="{{ pd.progresso }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do PDI"><span class="block h-1.5 bg-emerald-500" style="width: {{ pd.progresso }}%"></span></span>
+                {% if pd %}<span class="block mt-1.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow="{{ pd.progresso }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do PDI"><span class="block h-1.5 bg-emerald-500" data-w="{{ pd.progresso }}"></span></span>
                 <span class="block text-xs text-slate-500 dark:text-slate-400 mt-1">{{ pd.progresso }}% das metas concluídas</span>
                 {% else %}<span class="block text-sm text-slate-500 dark:text-slate-400">Sem PDI ativo</span>{% endif %}</span>
             <i class="fa-solid fa-chevron-right text-slate-300 dark:text-slate-600" aria-hidden="true"></i>
@@ -131,13 +131,13 @@
                     {% if p.encerrada %}
                     <div>
                         <div class="flex justify-between text-sm text-slate-700 dark:text-slate-300"><span>{{ o.texto }}{% if p.meu_voto == o.id %} <i class="fa-solid fa-check text-emerald-600" title="Seu voto"></i>{% endif %}</span><span>{{ o.votos }} · {{ o.pct }}%</span></div>
-                        <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div class="h-2 bg-emerald-500" style="width: {{ o.pct }}%"></div></div>
+                        <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div class="h-2 bg-emerald-500" data-w="{{ o.pct }}"></div></div>
                     </div>
                     {% else %}
                     <form action="{{ url_for('mural.votar_enquete', id=p.id) }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="opcao_id" value="{{ o.id }}">
                         <button type="submit" class="w-full min-h-[48px] text-left rounded-xl border px-4 py-2.5 text-sm relative overflow-hidden transition-colors {{ 'border-emerald-500 text-emerald-700 dark:text-emerald-300' if p.meu_voto == o.id else 'border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:border-emerald-500' }}">
-                            {% if p.meu_voto %}<span class="absolute inset-y-0 left-0 bg-emerald-100/70 dark:bg-emerald-900/30" style="width: {{ o.pct }}%" aria-hidden="true"></span>{% endif %}
+                            {% if p.meu_voto %}<span class="absolute inset-y-0 left-0 bg-emerald-100/70 dark:bg-emerald-900/30" data-w="{{ o.pct }}" aria-hidden="true"></span>{% endif %}
                             <span class="relative flex justify-between"><span>{% if p.meu_voto == o.id %}<i class="fa-solid fa-check mr-1"></i>{% endif %}{{ o.texto }}</span>{% if p.meu_voto %}<span>{{ o.votos }} · {{ o.pct }}%</span>{% endif %}</span>
                         </button>
                     </form>

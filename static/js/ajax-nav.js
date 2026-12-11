@@ -59,8 +59,14 @@
   // form.submit() não dispara o evento "submit"; com requestSubmit() o envio passa por aqui (e valida os campos)
   HTMLFormElement.prototype.submit = function () { if (this.hasAttribute("data-no-ajax")) submitNativo.call(this); else this.requestSubmit(); };
   var swapping = false, queue = [], recorded = [], ctl = null, bar = null, barTimer = null;
-  var nonceEl = null;
+  // nonce da CSP da página (o do cabeçalho da carga inicial vale para a sessão toda); vem de <meta name="csp-nonce">
+  function nonceAtual() { var m = document.querySelector('meta[name="csp-nonce"]'); return m ? m.content : ""; }
   var carregados = {}; // scripts de outra origem (CDN) já carregados: não carregar de novo
+
+  /* data-w="NN": largura em % (barras de progresso). Por JS porque a CSP não deixa style="" inline. */
+  function larguras() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-w]"), function (e) { e.style.width = (parseFloat(e.getAttribute("data-w")) || 0) + "%"; });
+  }
 
   /* ---------- ouvintes de document/window: registrar para poder limpar, e rodar DOMContentLoaded/load tardios ---------- */
   function envolver(alvo) {
@@ -88,26 +94,15 @@
   }
 
   /* ---------- aparência: barra de progresso e skeleton ---------- */
-  var css = document.createElement("style");
-  css.textContent =
-    "#ajax-bar{position:fixed;top:0;left:0;height:3px;width:0;background:#f97316;z-index:2147483000;opacity:0;pointer-events:none;transition:width .3s ease,opacity .25s ease}" +
-    ".sk{display:block;border-radius:.5rem;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 37%,#e2e8f0 63%);background-size:400% 100%;animation:sk 1.4s ease infinite}" +
-    "@media (prefers-color-scheme:dark){.sk{background:linear-gradient(90deg,#1e293b 25%,#334155 37%,#1e293b 63%);background-size:400% 100%}}" +
-    "@keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}" +
-    "@media (prefers-reduced-motion:reduce){.sk{animation:none}#ajax-bar{transition:none}}" +
-    ".sk-wrap{max-width:72rem;margin:0 auto;padding:.5rem 0}.sk-h{height:2rem;width:40%;margin-bottom:1.5rem}" +
-    ".sk-grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));margin-bottom:1.5rem}.sk-card{height:6.5rem}" +
-    ".sk-line{height:1rem;margin-bottom:.75rem}.sk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
-    "main[aria-busy=true].ajax-busy{opacity:.55;pointer-events:none;transition:opacity .15s}";
-  document.head.appendChild(css);
+  /* o CSS da barra e do skeleton está em static/css/ajax-nav.css (um <style> criado aqui não passaria na CSP) */
 
   var SKELETON =
     '<div class="sk-wrap" role="status" aria-live="polite"><span class="sk-sr">Carregando…</span>' +
     '<span class="sk sk-h"></span>' +
     '<div class="sk-grid"><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card"></span></div>' +
-    '<span class="sk sk-line" style="width:92%"></span><span class="sk sk-line" style="width:78%"></span>' +
-    '<span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:60%"></span>' +
-    '<span class="sk sk-line" style="width:88%"></span><span class="sk sk-line" style="width:70%"></span></div>';
+    '<span class="sk sk-line sk-w92"></span><span class="sk sk-line sk-w78"></span>' +
+    '<span class="sk sk-line sk-w85"></span><span class="sk sk-line sk-w60"></span>' +
+    '<span class="sk sk-line sk-w88"></span><span class="sk sk-line sk-w70"></span></div>';
 
   function principal() { return document.getElementById("conteudo") || document.querySelector("main"); }
 
@@ -143,7 +138,7 @@
   function sigDe(doc) { var m = doc.querySelector('meta[name="head-sig"]'); return m ? m.content : null; }
 
   function executarScripts() {
-    var nonce = nonceEl ? nonceEl.nonce : "";
+    var nonce = nonceAtual();
     var lista = Array.prototype.slice.call(document.body.querySelectorAll("script"));
     return lista.reduce(function (p, velho) {
       return p.then(function () {
@@ -172,6 +167,7 @@
       if (atuais[k]) { manter[k] = 1; return; }
       var c = document.importNode(n, true);
       c.removeAttribute("nonce");
+      if (nonceAtual()) c.nonce = nonceAtual(); // sem o nonce a CSP bloquearia o <style> injetado
       if (c.tagName === "LINK") espera.push(new Promise(function (ok) { c.onload = c.onerror = ok; setTimeout(ok, 3000); }));
       document.head.appendChild(c);
     });
@@ -179,8 +175,16 @@
     return Promise.all(espera);
   }
 
+  /* Lê o HTML da resposta já com o nonce da página atual no lugar do nonce dela: o documento lido herda a CSP desta página,
+   * e <style>/<script> com outro nonce gerariam avisos de violação (e os nós clonados já nascem com o nonce certo). */
+  function analisar(html) {
+    var m = /<meta name="csp-nonce" content="([^"]+)"/.exec(html), atual = nonceAtual();
+    if (m && atual) html = html.split('nonce="' + m[1] + '"').join('nonce="' + atual + '"');
+    return new DOMParser().parseFromString(html, "text/html");
+  }
+
   function trocar(html, url, push, mesmaUrl, rolagem) {
-    var doc = new DOMParser().parseFromString(html, "text/html");
+    var doc = analisar(html);
     return sincronizarEstilos(doc).then(function () { return trocarCorpo(doc, url, push, mesmaUrl, rolagem); });
   }
 
@@ -191,6 +195,7 @@
     document.body.className = doc.body.className;
     // copia a lista antes: childNodes é "viva" e adoptNode tira cada nó dela
     document.body.replaceChildren.apply(document.body, Array.prototype.slice.call(doc.body.childNodes).map(function (n) { return document.adoptNode(n); }));
+    larguras();
     if (push) history.pushState({ ajax: 1 }, "", url);
     ultima = new URL(url).pathname + new URL(url).search;
     return executarScripts().then(function () {
@@ -238,7 +243,7 @@
         return void (location.href = url);
       }
       return r.text().then(function (html) {
-        var sigNova = sigDe(new DOMParser().parseFromString(html, "text/html"));
+        var sigNova = sigDe(analisar(html));
         if (sigNova !== sigDe(document) && !(o.post && !r.redirected)) { location.href = r.url; return; }
         return trocar(html, r.url, o.push, final.pathname + final.search === antes, rolagem);
       });
@@ -307,7 +312,7 @@
     ir(location.href, {}, { push: false, skeleton: true });
   });
 
-  nonceEl = document.querySelector("script[nonce]");
+  ouvir.call(window, "DOMContentLoaded", larguras);
   Array.prototype.forEach.call(document.scripts, function (s) { if (s.src && s.src.indexOf(location.origin) !== 0) carregados[s.src] = 1; });
   history.replaceState({ ajax: 1 }, "");
 })();
