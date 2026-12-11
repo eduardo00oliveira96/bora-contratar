@@ -1,0 +1,41 @@
+{% extends "admin_base.html" %}
+{% block title %}Grupos | Bora Contratar{% endblock %}
+{% block content %}
+<div class="mb-6 flex justify-between items-center">
+    <div>
+        <a href="{{ url_for('auth.gerenciar_usuarios') }}" class="text-brand-600 hover:text-brand-700 font-medium flex items-center mb-2 dark:hover:text-brand-300">
+            <i class="fa-solid fa-arrow-left mr-2"></i> Usuários
+        </a>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Grupos e permissões</h1>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">As permissões do grupo somam ao papel de cada usuário. Ninguém perde o que o papel já dá.</p>
+    </div>
+    <a href="{{ url_for('grupo.novo') }}" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl"><i class="fa-solid fa-plus mr-1"></i> Novo grupo</a>
+</div>
+
+{% if not grupos %}
+<div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center text-slate-600 dark:text-slate-400">Nenhum grupo ainda.</div>
+{% endif %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+  {% for g_ in grupos %}
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h2 class="font-semibold text-slate-900 dark:text-white">{{ g_.nome }}</h2>
+        {% if g_.descricao %}<p class="text-sm text-slate-600 dark:text-slate-400">{{ g_.descricao }}</p>{% endif %}
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ g_.membros|length }} usuário(s) · {{ g_.permissoes|length }} permissão(ões)</p>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <a href="{{ url_for('grupo.editar', id=g_.id) }}" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200">Editar</a>
+        <form method="POST" action="{{ url_for('grupo.excluir', id=g_.id) }}" data-confirm="Excluir o grupo '{{ g_.nome }}'? Os usuários perdem as permissões dele.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400">Excluir</button>
+        </form>
+      </div>
+    </div>
+    <ul class="mt-3 flex flex-wrap gap-1.5">
+      {% for p in g_.permissoes %}<li class="px-2 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">{{ rotulos.get(p, p) }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

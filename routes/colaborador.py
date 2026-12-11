@@ -7,6 +7,7 @@ from models.colaborador import (
 from models.reuniao import STATUS_ROTULO as REUNIAO_ROTULO
 from models.reuniao import listar as listar_reunioes
 from models.pdi import ativo_do_colaborador
+from src.permissoes import tem
 from src.decorators import role_required
 
 colaborador_bp = Blueprint('colaborador', __name__)
@@ -49,7 +50,7 @@ def detalhe(id):
     colab = _colaborador_ou_404(id)
     return render_template('admin/colaborador_detalhe.html', colab=colab, rotulos=STATUS_ROTULO, reunioes=listar_reunioes(g.usuario, colab["id"])[:5],
                            reuniao_rotulos=REUNIAO_ROTULO, pdi=ativo_do_colaborador(colab["id"]),
-                           gestores=gestores_disponiveis() if g.usuario["papel"] in RH else [])
+                           gestores=gestores_disponiveis() if g.usuario["papel"] in RH or tem(g.usuario, "colaboradores.gerenciar") else [])
 
 
 @colaborador_bp.route('/<uuid:id>/editar', methods=['POST'])

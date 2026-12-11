@@ -5,6 +5,8 @@ em vez de comparar pedaços do nome do endpoint dentro do template.
 """
 from dataclasses import dataclass
 
+from src.permissoes import permite
+
 GESTAO = ("admin", "rh", "superadmin")
 TODOS = ("admin", "rh", "superadmin", "gestor", "aprovador")
 ADMINS = ("admin", "superadmin")
@@ -100,6 +102,7 @@ MENU = (
     )),
     Secao("Administração", (
         Item("Usuários", "fa-solid fa-user-gear", "auth.gerenciar_usuarios", ADMINS),
+        Item("Grupos", "fa-solid fa-users-gear", "grupo.listar", ADMINS, casa=("grupo.novo", "grupo.editar")),
         Item("Minha empresa", "fa-solid fa-building", "admin.configurar_empresa", ADMINS),
         Item("Plano", "fa-solid fa-crown", "admin.upgrade", ADMINS, badge="=Freemium"),
     )),
@@ -111,8 +114,15 @@ PAPEIS_ROTULO = {
 }
 
 
-def _item_para_dict(item, papel, endpoint):
-    filhos = [_item_para_dict(f, papel, endpoint) for f in item.filhos if papel in f.papeis]
+def _visivel(item, papel, permissoes):
+    # o papel mostra o item; as permissões de grupo somam (o item aparece se leva a uma tela liberada)
+    if papel in item.papeis:
+        return True
+    return permite(permissoes, item.endpoint) or any(_visivel(f, papel, permissoes) for f in item.filhos)
+
+
+def _item_para_dict(item, papel, endpoint, permissoes=()):
+    filhos = [_item_para_dict(f, papel, endpoint, permissoes) for f in item.filhos if _visivel(f, papel, permissoes)]
     ativo = item.corresponde(endpoint)
     return {
         "rotulo": item.rotulo,
@@ -126,11 +136,11 @@ def _item_para_dict(item, papel, endpoint):
     }
 
 
-def montar_menu(papel, endpoint):
+def montar_menu(papel, endpoint, permissoes=()):
     """Menu já filtrado pelo papel, com item ativo e a página atual (para o breadcrumb)."""
     secoes, atual = [], None
     for secao in MENU:
-        itens = [_item_para_dict(i, papel, endpoint) for i in secao.itens if papel in i.papeis]
+        itens = [_item_para_dict(i, papel, endpoint, permissoes) for i in secao.itens if _visivel(i, papel, permissoes)]
         if not itens:
             continue
         secoes.append({"titulo": secao.titulo, "itens": itens})

@@ -1,4 +1,5 @@
 from database.conexao_supabase import get_supabase_client, get_tenant_id
+from models.grupo import permissoes_do_usuario
 
 def criar_usuario(data):
     client = get_supabase_client()
@@ -33,7 +34,11 @@ def revalidar_usuario(usuario_id, tenant_id):
     client = get_supabase_client()
     result = (client.table("usuarios").select("*, tenants(nome, slug)")
               .eq("id", usuario_id).eq("tenant_id", tenant_id).limit(1).execute())
-    return para_sessao(result.data[0]) if result.data else None
+    if not result.data:
+        return None
+    dados = para_sessao(result.data[0])
+    dados["permissoes"] = permissoes_do_usuario(usuario_id, tenant_id)
+    return dados
 
 
 def listar_usuarios_do_tenant(tenant_id):

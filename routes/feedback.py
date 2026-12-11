@@ -5,6 +5,7 @@ from models.feedback import (
     NOTA_ROTULO, TIPO_ROTULO, abrir_avaliacao, avaliacoes_do_ciclo, criar_ciclo, editar_ciclo, encerrar_ciclo, enviadas_do_ciclo,
     enviar, excluir_ciclo, get_ciclo, listar_ciclos, pendentes, resultado, resultados,
 )
+from src.permissoes import tem
 from src.decorators import role_required
 
 feedback_bp = Blueprint('feedback', __name__)
@@ -14,7 +15,7 @@ PARTICIPANTES = ('colaborador', 'gestor', *RH)
 @feedback_bp.route('/')
 @role_required(*PARTICIPANTES)
 def inicio():
-    rh = g.usuario["papel"] in RH
+    rh = g.usuario["papel"] in RH or tem(g.usuario, "feedback.gerenciar")
     return render_template('feedback/inicio.html', ciclos=listar_ciclos() if rh else [], pendentes=pendentes(g.usuario),
                            resultados=resultados(g.usuario), rh=rh, tipos=TIPO_ROTULO)
 

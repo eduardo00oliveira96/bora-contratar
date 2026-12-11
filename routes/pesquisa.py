@@ -7,6 +7,7 @@ from models.pesquisa import (
     get_pesquisa, listar_areas, listar_com_andamento, pendentes, perguntas, publicar, remover_pergunta, resultados, responder,
     validar_respostas,
 )
+from src.permissoes import tem
 from src.decorators import role_required
 
 pesquisa_bp = Blueprint('pesquisa', __name__)
@@ -22,7 +23,7 @@ def _do_rh(id):
 @pesquisa_bp.route('/')
 @role_required(*PARTICIPANTES)
 def inicio():
-    rh = g.usuario["papel"] in RH
+    rh = g.usuario["papel"] in RH or tem(g.usuario, "pesquisas.gerenciar")
     return render_template('pesquisa/inicio.html', rh=rh, pendentes=pendentes(g.usuario),
                            pesquisas=listar_com_andamento() if rh else [])
 

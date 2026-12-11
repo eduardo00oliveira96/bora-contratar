@@ -10,6 +10,7 @@ from flask_limiter.util import get_remote_address
 from src.decorators import role_required, verificar_jwt
 from src.config import Config
 from src.login_tracker import get_block_status, register_failure, register_success
+from models.grupo import permissoes_do_usuario
 from models.usuario import (
     buscar_usuario_por_auth, criar_usuario, listar_tenants, para_sessao,
     criar_tenant, listar_usuarios_do_tenant, atualizar_usuario, buscar_usuario_do_tenant
@@ -191,6 +192,7 @@ def login():
             _registrar_sucesso(chaves)
             session.clear()  # evita herdar dados de outra sessão (fixação de sessão)
             session["user"] = para_sessao(usuario)
+            session["user"]["permissoes"] = permissoes_do_usuario(usuario["id"], usuario["tenant_id"])
             # O token em si não vai para o cookie (que o navegador do usuário consegue ler);
             # guarda-se só a validade, que é o que o app confere.
             session["token_exp"] = jwt_payload["exp"]

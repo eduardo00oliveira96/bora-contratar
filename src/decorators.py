@@ -4,6 +4,7 @@ from functools import wraps
 from flask import session, redirect, url_for, request, g, flash
 import jwt as pyjwt
 from models.usuario import revalidar_usuario
+from src.permissoes import permite
 
 REVALIDAR_A_CADA = 300  # segundos
 
@@ -59,7 +60,8 @@ def role_required(*papeis_permitidos):
         @wraps(f)
         @login_required
         def decorated_function(*args, **kwargs):
-            if g.usuario.get("papel") not in papeis_permitidos:
+            if (g.usuario.get("papel") not in papeis_permitidos
+                    and not permite(g.usuario.get("permissoes"), request.endpoint)):
                 return redirect(url_for("admin.dashboard"))
             return f(*args, **kwargs)
         return decorated_function

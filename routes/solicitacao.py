@@ -1,5 +1,6 @@
 import logging
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g
+from src.permissoes import tem
 from src.decorators import login_required, role_required
 from models.vaga import (
     criar_solicitacao, get_vaga_by_id, triar_solicitacao,
@@ -114,10 +115,11 @@ def detalhes(id):
     aprovadores = get_aprovadores_da_solicitacao(str(id))
     papel, uid = usuario.get("papel"), usuario.get("id")
     # Gestor só vê as que abriu; aprovador só as que foi chamado a aprovar
-    if papel == "gestor" and uid not in (vaga.get("gestor_owner_id"), vaga.get("criado_por")):
+    triador = tem(usuario, "solicitacoes.triar")  # quem tem a permissão de triagem vê todas, como o RH
+    if papel == "gestor" and not triador and uid not in (vaga.get("gestor_owner_id"), vaga.get("criado_por")):
         flash("Você não tem permissão para ver esta solicitação.", "error")
         return redirect(url_for('admin.dashboard'))
-    if papel == "aprovador" and uid not in {a.get("usuario_id") for a in aprovadores}:
+    if papel == "aprovador" and not triador and uid not in {a.get("usuario_id") for a in aprovadores}:
         flash("Você não tem permissão para ver esta solicitação.", "error")
         return redirect(url_for('admin.dashboard'))
     status_aprovacao = verificar_status_aprovacao(str(id))
