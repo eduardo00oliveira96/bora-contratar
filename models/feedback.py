@@ -44,6 +44,31 @@ def encerrar_ciclo(ciclo):
     update_tenant("feedback_ciclos", {"status": "encerrado", "encerrado_em": "now()"}, filters={"id": ciclo["id"]})
 
 
+def editar_ciclo(ciclo, data):
+    """Título e prazo, só enquanto o ciclo está aberto. A lista de avaliações não muda."""
+    if ciclo["status"] != "aberto":
+        raise ValueError("Ciclo encerrado não pode ser editado.")
+    titulo = (data.get("titulo") or "").strip()[:150]
+    prazo = _data(data.get("prazo"), "Prazo")
+    if not titulo or not prazo:
+        raise ValueError("Informe o título e o prazo do ciclo.")
+    if prazo != ciclo["prazo"] and prazo < date.today().isoformat():
+        raise ValueError("O prazo não pode estar no passado.")
+    update_tenant("feedback_ciclos", {"titulo": titulo, "prazo": prazo}, filters={"id": ciclo["id"]})
+
+
+def enviadas_do_ciclo(ciclo_id):
+    return len(select_tenant("feedback_avaliacoes", columns="id", filters={"ciclo_id": ciclo_id, "status": "enviada"}))
+
+
+def excluir_ciclo(ciclo):
+    """Só ciclo aberto e sem nenhuma avaliação enviada (abertura por engano). Com respostas, o caminho é encerrar."""
+    if ciclo["status"] != "aberto" or enviadas_do_ciclo(ciclo["id"]):
+        raise ValueError("Só dá para excluir um ciclo aberto que ainda não recebeu nenhuma avaliação. Use Encerrar.")
+    delete_tenant("feedback_avaliacoes", filters={"ciclo_id": ciclo["id"]})
+    delete_tenant("feedback_ciclos", filters={"id": ciclo["id"]})
+
+
 def listar_ciclos():
     """Ciclos da empresa com o andamento (avaliações enviadas / total)."""
     ciclos = select_tenant("feedback_ciclos", order_by="created_at")

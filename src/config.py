@@ -1,8 +1,24 @@
+import base64
+import json
 import os
 from datetime import timedelta
 from dotenv import load_dotenv
 
 load_dotenv()
+
+
+def _papel_da_chave(chave):
+    """Devolve o campo 'role' do payload JWT da chave do Supabase.
+
+    Não valida a assinatura: a chave vem do próprio ambiente e aqui só
+    interessa distinguir a service_role (backend) da anon (pública).
+    """
+    try:
+        payload = chave.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        return json.loads(base64.urlsafe_b64decode(payload)).get("role")
+    except Exception:
+        return None
 
 
 class Config:
@@ -28,3 +44,20 @@ class Config:
     MAIL_DEFAULT_SENDER = os.getenv("MAIL_DEFAULT_SENDER", "noreply@boracontratar.com.br")
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "200 per minute")
+
+
+# Falha no boot, e não em produção, se as configurações críticas estiverem erradas.
+if Config.PRODUCAO and _papel_da_chave(os.getenv("SUPABASE_KEY", "")) != "service_role":
+    raise RuntimeError(
+        "SUPABASE_KEY precisa ser a chave service_role em produção. A chave anon é "
+        "pública (vai para o navegador) e, com o RLS habilitado nas tabelas, o app "
+        "deixaria de enxergá-las ou dependeria do cliente para isolar os tenants."
+    )
+
+if Config.PRODUCAO and Config.RATELIMIT_STORAGE_URI.startswith("memory://"):
+    raise RuntimeError(
+        "RATELIMIT_STORAGE_URI não pode ser 'memory://' em produção: cada processo "
+        "teria seu próprio contador e o limite de requisições (inclusive o do login) "
+        "seria burlado distribuindo as tentativas entre workers ou reiniciando o app. "
+        "Configure um backend compartilhado (ex.: redis://...)."
+    )

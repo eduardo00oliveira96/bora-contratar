@@ -8,10 +8,11 @@ from flask import Blueprint, render_template, request, flash, redirect, url_for,
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from src.decorators import role_required, verificar_jwt
+from src.config import Config
 from src.login_tracker import get_block_status, register_failure, register_success
 from models.usuario import (
     buscar_usuario_por_auth, criar_usuario, listar_tenants, para_sessao,
-    criar_tenant, listar_usuarios_do_tenant
+    criar_tenant, listar_usuarios_do_tenant, atualizar_usuario, buscar_usuario_do_tenant
 )
 from database.conexao_supabase import get_supabase_client
 
@@ -27,7 +28,7 @@ auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 # o bloqueio de login em src/login_tracker.py) passa a enxergar um único IP
 # para todos os usuários. NÃO adicionar ProxyFix sem proxy real na frente:
 # isso permitiria forjar X-Forwarded-For para burlar o bloqueio.
-limiter = Limiter(key_func=get_remote_address, storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"))
+limiter = Limiter(key_func=get_remote_address, storage_uri=Config.RATELIMIT_STORAGE_URI)
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "http://localhost:8000")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
@@ -107,19 +108,44 @@ def validar_senha(senha):
     return erros
 
 
+def _chaves_de_login(email):
+    """Chaves para o bloqueio de login: o IP e, quando informado, o e-mail.
+
+    O bloqueio por IP contenha o ataque vindo de uma origem; o bloqueio por
+    e-mail contém a força bruta distribuída contra uma conta específica (IPs
+    rotativos). Só com o IP, trocar de origem burla o limite. O e-mail é
+    normalizado para que variações de caixa/espaço não criem contadores novos.
+    """
+    chaves = [f"ip:{get_remote_address()}"]
+    email = email.strip().lower()
+    if email:
+        chaves.append(f"email:{email}")
+    return chaves
+
+
+def _registrar_falhas(chaves):
+    for chave in chaves:
+        register_failure(chave)
+
+
+def _registrar_sucesso(chaves):
+    for chave in chaves:
+        register_success(chave)
+
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 @limiter.limit("10 per minute")
 def login():
     if request.method == 'POST':
-        ip = get_remote_address()
-
-        block_status = get_block_status(ip)
-        if block_status["blocked"]:
-            flash(f"Muitas tentativas de login. Tente novamente em {block_status['remaining_minutes']} minutos.", "warning")
-            return render_template('auth/login.html')
-
         email = request.form.get('email', '').strip()
         password = request.form.get('password', '')
+        chaves = _chaves_de_login(email)
+
+        for chave in chaves:
+            block_status = get_block_status(chave)
+            if block_status["blocked"]:
+                flash(f"Muitas tentativas de login. Tente novamente em {block_status['remaining_minutes']} minutos.", "warning")
+                return render_template('auth/login.html')
 
         if not email or not password:
             flash("Preencha email e senha.", "warning")
@@ -137,7 +163,7 @@ def login():
             )
 
             if resp.status_code != 200:
-                register_failure(ip)
+                _registrar_falhas(chaves)
                 flash("Email ou senha inválidos.", "error")
                 return render_template('auth/login.html')
 
@@ -147,22 +173,22 @@ def login():
 
             jwt_payload = verificar_jwt(access_token)
             if not jwt_payload:
-                register_failure(ip)
+                _registrar_falhas(chaves)
                 flash("Email ou senha inválidos.", "error")
                 return render_template('auth/login.html')
 
             usuario = buscar_usuario_por_auth(auth_user_id)
             if not usuario:
-                register_failure(ip)
+                _registrar_falhas(chaves)
                 flash("Email ou senha inválidos.", "error")
                 return render_template('auth/login.html')
 
             if not usuario.get("ativo"):
-                register_failure(ip)
+                _registrar_falhas(chaves)
                 flash("Usuário desativado. Contate o administrador.", "error")
                 return render_template('auth/login.html')
 
-            register_success(ip)
+            _registrar_sucesso(chaves)
             session.clear()  # evita herdar dados de outra sessão (fixação de sessão)
             session["user"] = para_sessao(usuario)
             # O token em si não vai para o cookie (que o navegador do usuário consegue ler);
@@ -177,7 +203,7 @@ def login():
             return redirect(url_for('admin.dashboard'))
 
         except requests.RequestException as e:
-            register_failure(ip)
+            # queda do serviço de login não é tentativa errada do usuário: não conta para o bloqueio
             flash("Erro de conexão com o servidor de autenticação.", "error")
             logger.error("Auth error: %s", e)
             return render_template('auth/login.html')
@@ -250,6 +276,49 @@ def register():
     return render_template('auth/register.html')
 
 
+def _papeis_gerenciaveis(ator):
+    """Papéis que o ator pode dar e mexer: o admin não toca em admin/superadmin (evita escalar privilégio ou derrubar um par)."""
+    return {'rh', 'gestor', 'aprovador'} | ({'admin'} if ator.get("papel") == "superadmin" else set())
+
+
+def _alvo_usuario(id):
+    """(tenant_id, usuário alvo) ou (tenant_id, None) se não existe, é o próprio ator ou o ator não pode mexer nele."""
+    ator = g.usuario
+    tenant_id = request.form.get("tenant_id") if ator.get("papel") == "superadmin" and request.form.get("tenant_id") else ator.get("tenant_id")
+    alvo = buscar_usuario_do_tenant(str(id), tenant_id)
+    if not alvo or alvo["id"] == ator.get("id") or alvo.get("papel") not in _papeis_gerenciaveis(ator):
+        return tenant_id, None
+    return tenant_id, alvo
+
+
+@auth_bp.route('/usuarios/<uuid:id>/editar', methods=['POST'])
+@role_required('admin', 'superadmin')
+def usuario_editar(id):
+    tenant_id, alvo = _alvo_usuario(id)
+    nome = request.form.get('nome', '').strip()
+    papel = request.form.get('papel', '')
+    if not alvo:
+        flash("Usuário não encontrado ou sem permissão para alterá-lo.", "error")
+    elif not nome or len(nome) > 120 or papel not in _papeis_gerenciaveis(g.usuario):
+        flash("Informe um nome (até 120 letras) e um papel válido.", "warning")
+    else:
+        atualizar_usuario(alvo["id"], tenant_id, {"nome": nome, "papel": papel})
+        flash("Usuário atualizado. Mudança de papel vale em até 5 minutos.", "success")
+    return redirect(url_for('auth.gerenciar_usuarios', tenant_id=tenant_id))
+
+
+@auth_bp.route('/usuarios/<uuid:id>/<any(desativar,reativar):acao>', methods=['POST'])
+@role_required('admin', 'superadmin')
+def usuario_ativar(id, acao):
+    tenant_id, alvo = _alvo_usuario(id)
+    if not alvo:
+        flash("Usuário não encontrado ou sem permissão para alterá-lo.", "error")
+    else:
+        atualizar_usuario(alvo["id"], tenant_id, {"ativo": acao == "reativar"})
+        flash("Acesso reativado." if acao == "reativar" else "Acesso desativado. Vale no próximo login ou em até 5 minutos.", "success")
+    return redirect(url_for('auth.gerenciar_usuarios', tenant_id=tenant_id))
+
+
 @auth_bp.route('/usuarios', methods=['GET', 'POST'])
 @role_required('admin', 'superadmin')
 def gerenciar_usuarios():
@@ -307,4 +376,5 @@ def gerenciar_usuarios():
 
     usuarios = listar_usuarios_do_tenant(tenant_id)
     tenants = listar_tenants() if usuario.get("papel") == "superadmin" else []
-    return render_template('auth/usuarios.html', usuarios=usuarios, tenants=tenants, tenant_id=tenant_id)
+    return render_template('auth/usuarios.html', usuarios=usuarios, tenants=tenants, tenant_id=tenant_id,
+                           editaveis=sorted(_papeis_gerenciaveis(usuario)))

@@ -21,6 +21,21 @@ def cor_hex(valor):
     return valor if _COR.match(valor) else None
 
 
+_UFS = frozenset("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split())
+
+
+def uf(valor):
+    """Sigla do estado em maiúsculas se for uma UF brasileira; senão None."""
+    valor = (valor or "").strip().upper()
+    return valor if valor in _UFS else None
+
+
+def cep(valor):
+    """CEP no formato 00000-000 se tiver 8 dígitos; senão None."""
+    d = "".join(c for c in (valor or "") if c.isdigit())
+    return f"{d[:5]}-{d[5:]}" if len(d) == 8 else None
+
+
 def cpf_valido(cpf):
     """Valida CPF (11 dígitos + dígitos verificadores), aceitando máscara."""
     digitos = "".join(c for c in (cpf or "") if c.isdigit())

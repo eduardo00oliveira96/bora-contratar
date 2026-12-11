@@ -124,7 +124,7 @@ def get_all_vagas_public():
     tenant_ids = list({v["tenant_id"] for v in vagas if v.get("tenant_id")})
     empresas_map = {}
     if tenant_ids:
-        empresas_result = supabase_select("empresas", columns="tenant_id, nome, slug, logo_url, cor_primaria, ativo", in_filters={"tenant_id": tenant_ids})
+        empresas_result = supabase_select("empresas", columns="tenant_id, nome, slug, logo_url, cor_primaria, ativo, cidade, estado, lat, lng", in_filters={"tenant_id": tenant_ids})
         if empresas_result.data:
             for emp in empresas_result.data:
                 empresas_map[emp["tenant_id"]] = emp
@@ -138,7 +138,13 @@ def get_all_vagas_public():
             vaga["empresa_slug"] = emp.get("slug")
             vaga["empresa_logo_url"] = emp.get("logo_url")
             vaga["empresa_cor_primaria"] = cor_hex(emp.get("cor_primaria"))
+            cidade = (emp.get("cidade") or "").strip()
+            estado = (emp.get("estado") or "").strip()
+            vaga["empresa_local"] = (cidade + (" - " + estado if estado else "")) if cidade else None
+            vaga["empresa_lat"], vaga["empresa_lng"] = emp.get("lat"), emp.get("lng")
         else:
+            vaga["empresa_local"] = None
+            vaga["empresa_lat"] = vaga["empresa_lng"] = None
             vaga["empresa_nome"] = None
             vaga["empresa_slug"] = None
             vaga["empresa_logo_url"] = None

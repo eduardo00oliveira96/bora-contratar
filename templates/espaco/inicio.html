@@ -99,7 +99,7 @@
                 <div class="mt-2 flex items-center gap-4 text-xs">
                     <a href="{{ url_for('mural.editar', id=p.id) }}" class="inline-block py-2 text-brand-600 hover:text-brand-700 font-medium dark:text-brand-400 dark:hover:text-brand-300">Editar</a>
                     <form action="{{ url_for('mural.fixar', id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="py-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">{{ 'Desafixar' if p.fixado else 'Fixar' }}</button></form>
-                    <form action="{{ url_for('mural.arquivar', id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="py-2 text-red-600 hover:text-red-700 dark:text-red-400" onclick="return confirm('Remover esta publicação do mural?');">Remover</button></form>
+                    <form action="{{ url_for('mural.arquivar', id=p.id) }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="py-2 text-red-600 hover:text-red-700 dark:text-red-400" data-confirm="Remover esta publicação do mural?">Remover</button></form>
                 </div>
                 {% endif %}
 
@@ -192,7 +192,7 @@
                         <div class="min-w-0 flex-1">
                             <div class="bg-slate-50 dark:bg-slate-900/40 rounded-2xl px-3.5 py-2">
                                 <p class="text-sm"><b class="text-slate-900 dark:text-white">{{ c.autor_nome }}</b> <span class="text-xs text-slate-400">{{ br(c.created_at) }}</span>
-                                    {% if rh or c.usuario_id == g.usuario.id %}<form action="{{ url_for('mural.remover_comentario_post', id=p.id, comentario_id=c.id) }}" method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-500 ml-2" onclick="return confirm('Apagar este comentário e as respostas?');">apagar</button></form>{% endif %}</p>
+                                    {% if rh or c.usuario_id == g.usuario.id %}<form action="{{ url_for('mural.remover_comentario_post', id=p.id, comentario_id=c.id) }}" method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-500 ml-2" data-confirm="Apagar este comentário e as respostas?">apagar</button></form>{% endif %}</p>
                                 <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{{ c.corpo }}</p>
                             </div>
                             {% for r in c.respostas %}
@@ -200,7 +200,7 @@
                                 <div class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center font-semibold text-[10px] flex-shrink-0" aria-hidden="true">{{ ini(r.autor_nome) }}</div>
                                 <div class="min-w-0 flex-1 bg-slate-50 dark:bg-slate-900/40 rounded-2xl px-3.5 py-2">
                                     <p class="text-sm"><b class="text-slate-900 dark:text-white">{{ r.autor_nome }}</b> <span class="text-xs text-slate-400">{{ br(r.created_at) }}</span>
-                                        {% if rh or r.usuario_id == g.usuario.id %}<form action="{{ url_for('mural.remover_comentario_post', id=p.id, comentario_id=r.id) }}" method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-500 ml-2" onclick="return confirm('Apagar esta resposta?');">apagar</button></form>{% endif %}</p>
+                                        {% if rh or r.usuario_id == g.usuario.id %}<form action="{{ url_for('mural.remover_comentario_post', id=p.id, comentario_id=r.id) }}" method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-500 ml-2" data-confirm="Apagar esta resposta?">apagar</button></form>{% endif %}</p>
                                     <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{{ r.corpo }}</p>
                                 </div>
                             </div>

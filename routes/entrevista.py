@@ -5,6 +5,7 @@ from src.json_utils import lista_de_texto
 from src.decorators import role_required
 from models.vaga import get_vaga_by_id, iniciar_entrevistas_vaga
 from models.candidatura import get_candidatura_by_id, contratar_candidato, mover_banco_talentos
+from database.conexao_supabase import select_tenant
 from services.upload_curriculo import get_curriculo_url
 from models.entrevista import (
     get_etapas_da_vaga, adicionar_etapa, iniciar_entrevistas_candidato, get_progresso_candidato,
@@ -298,6 +299,11 @@ def kanban_mover():
     if not candidatura_id or not acao:
         return {"ok": False, "erro": "Dados incompletos"}, 400
 
+    # a etapa precisa ser da candidatura informada (senão dá para mexer na entrevista de outro candidato)
+    if entrevista_id and acao in ("finalizar", "aprovar", "reprovar") and not select_tenant(
+            "entrevistas_candidato", filters={"id": str(entrevista_id), "candidatura_id": str(candidatura_id)}, columns="id", limit=1):
+        return {"ok": False, "erro": "Etapa não pertence a esta candidatura"}, 404
+
     if acao == "finalizar":
         if not entrevista_id:
             return {"ok": False, "erro": "entrevista_id necessário"}, 400
@@ -318,6 +324,11 @@ def kanban_mover():
         usuario_id = g.usuario.get("id")
         avancar_etapa(str(entrevista_id), "reprovado", feedback, usuario_id)
     elif acao == "talento":
+        cand = get_candidatura_by_id(str(candidatura_id))
+        if not cand:
+            return {"ok": False, "erro": "Candidatura não encontrada"}, 404
+        if cand.get("status") == "Contratado":
+            return {"ok": False, "erro": "Candidato contratado não vai para o banco de talentos"}, 400
         mover_banco_talentos(str(candidatura_id))
     elif acao == "contratar":
         if not feedback:

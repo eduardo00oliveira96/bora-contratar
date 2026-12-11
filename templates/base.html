@@ -16,6 +16,8 @@
     <link rel="icon" href="{{ url_for('static', filename='Logo-maleta.png') }}" type="image/png">
     <!-- Tailwind CSS (CDN para MVP, idealmente usar PostCSS em prod) -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Navegação AJAX + skeleton: precisa vir antes dos scripts das páginas -->
+    <script src="{{ url_for('static', filename='js/ajax-nav.js') }}"></script>
     <!-- Google Fonts (Inter) -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Texto rico: estilos de exibição e do editor -->
@@ -23,7 +25,7 @@
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <script>
+    <script nonce="{{ csp_nonce }}">
         tailwind.config = {
             darkMode: 'media',
             theme: {

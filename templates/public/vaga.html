@@ -31,27 +31,35 @@
       {% if nome_org %}<p class="pt-job-head__org">{{ nome_org }}</p>{% endif %}
       <h1 class="pt-h1">{{ vaga.titulo }}</h1>
       <ul class="pt-facts">
-        {% if vaga.local_trabalho %}<li><span>Local</span><b>{{ vaga.local_trabalho }}</b></li>{% endif %}
-        {% if vaga.tipo_contrato %}<li><span>Contrato</span><b>{{ vaga.tipo_contrato }}</b></li>{% endif %}
-        <li><span>Salário</span><b>{% if vaga.divulgar_salario and vaga.salario %}R$ {{ "{:,.2f}".format(vaga.salario).replace(',', 'v').replace('.', ',').replace('v', '.') }}{% else %}A combinar{% endif %}</b></li>
+        {% if vaga.local_trabalho %}<li><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>Onde</span><b>{{ vaga.local_trabalho }}</b></li>{% endif %}
+        {% if vaga.tipo_contrato %}<li><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Regime</span><b>{{ vaga.tipo_contrato }}</b></li>{% endif %}
+        <li><i class="fa-solid fa-wallet" aria-hidden="true"></i><span>Remuneração</span><b>{% if vaga.divulgar_salario and vaga.salario %}R$ {{ "{:,.2f}".format(vaga.salario).replace(',', 'v').replace('.', ',').replace('v', '.') }}{% else %}A combinar{% endif %}</b></li>
       </ul>
     </header>
 
     {% if vaga.descricao %}
-    <section class="pt-block"><h2 class="pt-h3">Sobre a vaga</h2><div class="rich-content pt-prose">{{ vaga.descricao|rich }}</div></section>
+    <section class="pt-block"><h2 class="pt-block__title"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> A vaga em poucas palavras</h2><div class="rich-content pt-prose">{{ vaga.descricao|rich }}</div></section>
     {% endif %}
     {% if vaga.requisitos %}
-    <section class="pt-block"><h2 class="pt-h3">Responsabilidades</h2><div class="rich-content pt-prose">{{ vaga.requisitos|rich }}</div></section>
+    <section class="pt-block"><h2 class="pt-block__title"><i class="fa-solid fa-list-check" aria-hidden="true"></i> O que você vai fazer</h2><div class="rich-content pt-prose">{{ vaga.requisitos|rich }}</div></section>
     {% endif %}
     {% if vaga.habilidades %}
-    <section class="pt-block"><h2 class="pt-h3">O que buscamos</h2><div class="rich-content pt-prose">{{ vaga.habilidades|rich }}</div></section>
+    <section class="pt-block"><h2 class="pt-block__title"><i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i> O que esperamos de você</h2><div class="rich-content pt-prose">{{ vaga.habilidades|rich }}</div></section>
+    {% endif %}
+    {% if empresa and empresa.endereco_linha and (vaga.local_trabalho or '')|lower != 'remoto' %}
+    <section class="pt-block">
+      <h2 class="pt-block__title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Onde fica</h2>
+      <p class="pt-where">{{ empresa.endereco_linha }}</p>
+      {% if empresa.mapa_url %}<a class="pt-where__map" href="{{ empresa.mapa_url }}" target="_blank" rel="noopener">Ver no mapa <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>{% endif %}
+    </section>
     {% endif %}
     {% if beneficios %}
     <section class="pt-block">
-      <h2 class="pt-h3">Benefícios</h2>
-      <ul class="pt-tags">{% for bene in beneficios %}{% if bene.strip() %}<li>{{ bene.strip() }}</li>{% endif %}{% endfor %}</ul>
+      <h2 class="pt-block__title"><i class="fa-solid fa-gift" aria-hidden="true"></i> O que oferecemos</h2>
+      <ul class="pt-perks">{% for bene in beneficios %}{% if bene.strip() %}<li><i class="fa-solid fa-circle-check" aria-hidden="true"></i>{{ bene.strip() }}</li>{% endif %}{% endfor %}</ul>
     </section>
     {% endif %}
+
   </article>
 
   <aside class="pt-apply" id="candidatura" aria-labelledby="candTitulo">
@@ -64,8 +72,8 @@
     </div>
     {% else %}
     <div class="pt-card">
-      <h2 class="pt-h3" id="candTitulo">Candidatar-se</h2>
-      <p class="pt-muted">Leva cerca de 2 minutos. Tenha seu currículo em PDF.</p>
+      <h2 class="pt-h3" id="candTitulo">Quero esta vaga</h2>
+      <p class="pt-muted">Três passos rápidos. O único documento que você precisa é o currículo em PDF.</p>
 
       {% for categoria, msg in flashes %}
       <div class="pt-alert pt-alert--{{ 'err' if categoria == 'error' else 'warn' }}" role="alert">
@@ -76,44 +84,71 @@
       <form action="{{ url_for('public.vaga_apply', id=vaga.id) }}" method="POST" enctype="multipart/form-data" class="pt-form" id="candForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
-        <div class="pt-field">
-          <label for="nome">Nome completo</label>
-          <input type="text" id="nome" name="nome" required autocomplete="name" maxlength="120" />
-        </div>
-        <div class="pt-field">
-          <label for="email">E-mail</label>
-          <input type="email" id="email" name="email" required autocomplete="email" maxlength="254" placeholder="voce@email.com" />
-        </div>
-        <div class="pt-field">
-          <label for="telefone_visual">Telefone (WhatsApp)</label>
-          <div class="pt-phone">
-            <span aria-hidden="true">+55</span>
-            <input type="tel" id="telefone_visual" required autocomplete="tel-national" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" data-mask="phone" />
+        <ol class="pt-steps" data-steps aria-label="Etapas da candidatura">
+          <li data-dot="1"><span>1</span> Currículo</li>
+          <li data-dot="2"><span>2</span> Seus dados</li>
+          <li data-dot="3"><span>3</span> Conferir</li>
+        </ol>
+        <p class="pt-sr" aria-live="polite" data-step-live></p>
+
+        <fieldset class="pt-step" data-step="1">
+          <legend class="pt-step__title">Comece pelo currículo</legend>
+          <div class="pt-field">
+            <span class="pt-label" id="cvLabel">Seu currículo</span>
+            <label class="pt-drop" for="curriculo" data-drop>
+              <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>
+              <span class="pt-drop__txt" data-drop-txt><b>Escolher arquivo</b> ou arraste aqui</span>
+              <small data-drop-hint>PDF, até 10 MB</small>
+            </label>
+            <input id="curriculo" name="curriculo" type="file" accept="application/pdf,.pdf" required class="pt-file" aria-labelledby="cvLabel" />
           </div>
-          <input type="hidden" id="telefone" name="telefone" />
-        </div>
-        <div class="pt-field">
-          <label for="cpf">CPF</label>
-          <input type="text" id="cpf" name="cpf" required inputmode="numeric" placeholder="000.000.000-00" maxlength="14" pattern="\d{3}\.\d{3}\.\d{3}-\d{2}" data-mask="cpf" aria-describedby="cpfHelp" />
-          <small id="cpfHelp">Usado só para evitar candidaturas repetidas.</small>
-        </div>
+        </fieldset>
 
-        <div class="pt-field">
-          <span class="pt-label" id="cvLabel">Currículo</span>
-          <label class="pt-drop" for="curriculo" data-drop>
-            <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>
-            <span class="pt-drop__txt" data-drop-txt><b>Escolher arquivo</b> ou arraste aqui</span>
-            <small data-drop-hint>PDF, até 10 MB</small>
+        <fieldset class="pt-step" data-step="2">
+          <legend class="pt-step__title">Como podemos falar com você</legend>
+          <div class="pt-field">
+            <label for="nome">Nome completo</label>
+            <input type="text" id="nome" name="nome" required autocomplete="name" maxlength="120" />
+          </div>
+          <div class="pt-field">
+            <label for="email">E-mail</label>
+            <input type="email" id="email" name="email" required autocomplete="email" maxlength="254" placeholder="voce@email.com" />
+          </div>
+          <div class="pt-field">
+            <label for="telefone_visual">WhatsApp</label>
+            <div class="pt-phone">
+              <span aria-hidden="true">+55</span>
+              <input type="tel" id="telefone_visual" required autocomplete="tel-national" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" data-mask="phone" />
+            </div>
+            <input type="hidden" id="telefone" name="telefone" />
+          </div>
+          <div class="pt-field">
+            <label for="cpf">CPF</label>
+            <input type="text" id="cpf" name="cpf" required inputmode="numeric" placeholder="000.000.000-00" maxlength="14" pattern="\d{3}\.\d{3}\.\d{3}-\d{2}" data-mask="cpf" aria-describedby="cpfHelp" />
+            <small id="cpfHelp">Usado só para evitar candidaturas repetidas.</small>
+          </div>
+        </fieldset>
+
+        <fieldset class="pt-step" data-step="3">
+          <legend class="pt-step__title">Confira antes de enviar</legend>
+          <dl class="pt-summary" data-summary>
+            <div><dt>Currículo</dt><dd data-sum="curriculo"></dd></div>
+            <div><dt>Nome</dt><dd data-sum="nome"></dd></div>
+            <div><dt>E-mail</dt><dd data-sum="email"></dd></div>
+            <div><dt>WhatsApp</dt><dd data-sum="telefone_visual"></dd></div>
+            <div><dt>CPF</dt><dd data-sum="cpf"></dd></div>
+          </dl>
+          <label class="pt-check">
+            <input type="checkbox" id="aceito_termos" name="aceito_termos" required />
+            <span>Li e aceito a <a href="{{ url_for('public.privacidade') }}" target="_blank" rel="noopener">Política de Privacidade</a>, incluindo a análise do meu currículo por inteligência artificial.</span>
           </label>
-          <input id="curriculo" name="curriculo" type="file" accept="application/pdf,.pdf" required class="pt-file" aria-labelledby="cvLabel" />
+          <button type="submit" class="pt-btn pt-btn--full" id="candSubmit"><span>Enviar minha candidatura</span></button>
+        </fieldset>
+
+        <div class="pt-nav" data-nav hidden>
+          <button type="button" class="pt-btn pt-btn--ghost" data-prev>Voltar</button>
+          <button type="button" class="pt-btn" data-next>Continuar</button>
         </div>
-
-        <label class="pt-check">
-          <input type="checkbox" id="aceito_termos" name="aceito_termos" required />
-          <span>Li e aceito a <a href="{{ url_for('public.privacidade') }}" target="_blank" rel="noopener">Política de Privacidade</a>, incluindo a análise do meu currículo por inteligência artificial.</span>
-        </label>
-
-        <button type="submit" class="pt-btn pt-btn--full" id="candSubmit"><span>Enviar candidatura</span></button>
       </form>
     </div>
     {% endif %}

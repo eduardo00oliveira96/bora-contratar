@@ -1,5 +1,6 @@
 from database.conexao_supabase import supabase_select, supabase_update
 from models.vaga import VAGA_PUBLIC_COLUMNS
+from urllib.parse import quote
 from src.validacao import url_http, cor_hex
 
 def _seguro(empresa):
@@ -9,7 +10,21 @@ def _seguro(empresa):
             empresa[campo] = url_http(empresa.get(campo))
         for campo in ("cor_primaria", "cor_secundaria"):
             empresa[campo] = cor_hex(empresa.get(campo))
+        empresa["endereco_linha"] = endereco_linha(empresa)
+        empresa["mapa_url"] = ("https://www.google.com/maps/search/?api=1&query=" + quote(empresa["endereco_linha"])) if empresa["endereco_linha"] else None
     return empresa
+
+
+def endereco_linha(e):
+    """'Rua X, 123 - sala 4, Bairro, Cidade - SP, CEP 00000-000' com o que estiver preenchido; '' se não houver endereço."""
+    rua = ", ".join(p for p in ((e.get("logradouro") or "").strip(), (e.get("numero") or "").strip()) if p)
+    if rua and (e.get("complemento") or "").strip():
+        rua += " - " + e["complemento"].strip()
+    cidade = (e.get("cidade") or "").strip()
+    if cidade and (e.get("estado") or "").strip():
+        cidade += " - " + e["estado"].strip()
+    cep = ("CEP " + e["cep"].strip()) if (e.get("cep") or "").strip() else ""
+    return ", ".join(p for p in (rua, (e.get("bairro") or "").strip(), cidade, cep) if p) if rua or cidade else ""
 
 def get_empresa_by_tenant_id(tenant_id):
     result = supabase_select("empresas", filters={"tenant_id": tenant_id})

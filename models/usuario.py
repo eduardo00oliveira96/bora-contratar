@@ -58,3 +58,15 @@ def criar_tenant(data):
     client = get_supabase_client()
     result = client.table("tenants").insert(data).execute()
     return result.data[0] if result.data else None
+
+
+def atualizar_usuario(usuario_id, tenant_id, campos):
+    """Atualiza só nome, papel e ativo, e só se o usuário for da empresa indicada."""
+    dados = {k: v for k, v in campos.items() if k in ("nome", "papel", "ativo")}
+    if dados:
+        get_supabase_client().table("usuarios").update(dados).eq("id", usuario_id).eq("tenant_id", tenant_id).execute()
+
+
+def buscar_usuario_do_tenant(usuario_id, tenant_id):
+    result = get_supabase_client().table("usuarios").select("*").eq("id", usuario_id).eq("tenant_id", tenant_id).limit(1).execute()
+    return result.data[0] if result.data else None

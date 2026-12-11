@@ -389,7 +389,7 @@
 {% endif %}
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   var isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   var gridColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(148,163,184,0.2)';

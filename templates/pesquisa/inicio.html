@@ -1,0 +1,44 @@
+{% extends "admin_base.html" %}
+{% block title %}Pesquisas | Bora Contratar{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex items-center justify-between gap-3">
+  <h1 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2"><i class="fa-solid fa-square-poll-horizontal text-brand-500"></i> Pesquisas</h1>
+  {% if rh %}<a href="{{ url_for('pesquisa.nova') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700"><i class="fa-solid fa-plus mr-1"></i> Nova pesquisa</a>{% endif %}
+</div>
+
+<section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 mb-6" aria-labelledby="h-pend">
+  <h2 id="h-pend" class="text-sm font-bold text-slate-900 dark:text-white mb-3">Para você responder</h2>
+  {% for p in pendentes %}
+  <a href="{{ url_for('pesquisa.responder_pesquisa', id=p.id) }}" class="flex items-center justify-between gap-3 py-2.5 border-t first:border-0 border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/40 rounded">
+    <span class="text-sm font-medium text-slate-800 dark:text-slate-100">{{ p.titulo }}</span>
+    <span class="text-xs text-slate-500 dark:text-slate-400">{% if p.prazo %}até {{ p.prazo[8:10] }}/{{ p.prazo[5:7] }}{% endif %} · anônima <i class="fa-solid fa-chevron-right ml-1"></i></span>
+  </a>
+  {% else %}
+  <p class="text-sm text-slate-500 dark:text-slate-400">Nenhuma pesquisa aberta para você agora.</p>
+  {% endfor %}
+</section>
+
+{% if rh %}
+<section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-x-auto" aria-labelledby="h-todas">
+  <h2 id="h-todas" class="text-sm font-bold text-slate-900 dark:text-white p-5 pb-3">Pesquisas da empresa</h2>
+  <table class="w-full text-sm">
+    <thead class="text-left text-xs text-slate-500 dark:text-slate-400"><tr>
+      <th scope="col" class="px-5 py-2">Título</th><th scope="col" class="px-3 py-2">Situação</th>
+      <th scope="col" class="px-3 py-2 text-right">Participantes</th><th scope="col" class="px-5 py-2 text-right">Ação</th></tr></thead>
+    <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-200">
+      {% for p in pesquisas %}
+      <tr>
+        <td class="px-5 py-2.5 font-medium">{{ p.titulo }}</td>
+        <td class="px-3 py-2.5">{{ {'rascunho':'Rascunho','aberta':'Aberta','encerrada':'Encerrada'}[p.status] }}</td>
+        <td class="px-3 py-2.5 text-right">{{ p.participantes }}</td>
+        <td class="px-5 py-2.5 text-right"><a class="text-brand-600 dark:text-brand-300 font-medium" href="{{ url_for('pesquisa.editar' if p.status == 'rascunho' else 'pesquisa.ver_resultados', id=p.id) }}">{{ 'Editar' if p.status == 'rascunho' else 'Resultados' }}</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="px-5 py-6 text-center text-slate-500 dark:text-slate-400">Nenhuma pesquisa criada ainda.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

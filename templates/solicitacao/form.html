@@ -3,7 +3,7 @@
 
 {% block head %}
 {{ super() }}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   var fichaSelect = document.getElementById('ficha_id');
   var tipoRadios = document.querySelectorAll('input[name="tipo_solicitacao"]');

@@ -151,7 +151,7 @@
                     processada ou falhou.</p>
                 {% if candidato.status == "Erro na Avaliação" %}
                 <form action="{{ url_for('public.candidato_reprocessar_ia', id=candidato.id) }}" method="POST"
-                      class="mt-4" onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').innerHTML = '<i class=\'fa-solid fa-spinner fa-spin mr-2\'></i> Reprocessando...'">
+                      class="mt-4" data-loading="Reprocessando...">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit"
                         class="inline-flex items-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none transition-colors">
@@ -230,7 +230,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit"
                     class="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none transition-colors"
-                    onclick="return confirm('Confirmar contratação deste candidato? A vaga será concluída.');">
+                    data-confirm="Confirmar contratação deste candidato? A vaga será concluída.">
                     <i class="fa-solid fa-handshake mr-2"></i> Contratar Candidato
                 </button>
             </form>
@@ -290,6 +290,26 @@
             <div class="text-sm text-red-500 font-medium">Currículo indisponível</div>
             {% endif %}
         </div>
+
+        <!-- Direito de apagar (LGPD) -->
+        {% if candidato.nome != 'Candidato anonimizado' and candidato.status != 'Contratado' %}
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-900/50 p-6 transition-colors">
+            <h3 class="font-bold text-slate-900 dark:text-white mb-2 text-lg">Apagar dados pessoais</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Atende a pedido de exclusão do candidato (LGPD).</p>
+            <details>
+                <summary class="text-sm font-medium text-red-700 dark:text-red-300 cursor-pointer select-none">Apagar os dados deste candidato</summary>
+                <form method="POST" action="{{ url_for('admin.candidato_anonimizar', id=candidato.id) }}" class="mt-3 space-y-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <p class="text-sm text-slate-600 dark:text-slate-300">Remove nome, e-mail, telefone, CPF, o currículo (arquivo), a análise da IA, as observações e os comentários das entrevistas, em <b>todas as candidaturas</b> dele nesta empresa. Ficam só status, nota e datas, sem identificação, para os relatórios.</p>
+                    <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+                        <input type="checkbox" name="confirmar" value="sim" required class="mt-1">
+                        <span>Entendo que isso <b>não pode ser desfeito</b>.</span>
+                    </label>
+                    <button type="submit" class="w-full py-2 px-4 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-700 text-white">Apagar dados pessoais</button>
+                </form>
+            </details>
+        </div>
+        {% endif %}
 
     </div>
 </div>

@@ -1,0 +1,67 @@
+{% extends "admin_base.html" %}
+{% block title %}{{ p.titulo }} | Bora Contratar{% endblock %}
+
+{% block content %}
+{% set input = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white' %}
+<div class="max-w-2xl mx-auto space-y-5">
+  <div>
+    <a href="{{ url_for('pesquisa.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium text-sm dark:text-brand-400"><i class="fa-solid fa-arrow-left mr-2"></i> Pesquisas</a>
+    <h1 class="text-xl font-bold text-slate-900 dark:text-white mt-1">{{ p.titulo }} <span class="text-sm font-normal text-slate-500 dark:text-slate-400">· rascunho</span></h1>
+  </div>
+
+  <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5" aria-labelledby="h-perg">
+    <h2 id="h-perg" class="text-sm font-bold text-slate-900 dark:text-white mb-3">Perguntas ({{ perguntas|length }})</h2>
+    <ol class="space-y-2">
+      {% for q in perguntas %}
+      <li class="flex items-start justify-between gap-3 text-sm">
+        <span class="text-slate-800 dark:text-slate-100">{{ loop.index }}. {{ q.texto }}
+          <span class="block text-xs text-slate-500 dark:text-slate-400">{{ tipos[q.tipo] }}{% if q.tipo == 'escolha' %}: {{ q.opcoes|join(' · ') }}{% endif %}</span></span>
+        <form method="POST" action="{{ url_for('pesquisa.pergunta_remover', id=p.id, pergunta_id=q.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="text-xs text-red-700 dark:text-red-300 hover:underline" aria-label="Remover pergunta {{ loop.index }}">Remover</button>
+        </form>
+      </li>
+      {% else %}
+      <li class="text-sm text-slate-500 dark:text-slate-400">Nenhuma pergunta ainda.</li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <form method="POST" action="{{ url_for('pesquisa.pergunta_nova', id=p.id) }}" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Adicionar pergunta</h2>
+    <div><label for="texto" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">Pergunta</label><input id="texto" name="texto" required maxlength="300" value="{{ dados.get('texto') or '' }}" class="{{ input }}"></div>
+    <div><label for="tipo" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">Tipo de resposta</label>
+      <select id="tipo" name="tipo" class="{{ input }}">{% for k, v in tipos.items() %}<option value="{{ k }}" {{ 'selected' if dados.get('tipo') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label for="opcoes" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">Opções (só para "Escolha uma opção": uma por linha)</label><textarea id="opcoes" name="opcoes" rows="3" class="{{ input }}">{{ dados.get('opcoes') or '' }}</textarea></div>
+    <button class="px-3 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700">Adicionar</button>
+  </form>
+
+  <form method="POST" action="{{ url_for('pesquisa.publico_salvar', id=p.id) }}" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Quem responde</h2>
+    {% if areas %}
+    <p class="text-xs text-slate-500 dark:text-slate-400">Sem marcar nenhuma área, a pesquisa vai para todos. Marcando, só quem é dessas áreas responde. Resultados só aparecem com 5 ou mais participantes.</p>
+    <div class="flex flex-wrap gap-x-5 gap-y-1.5">
+      {% set atuais = p.publico_areas | map('lower') | list %}
+      {% for a in areas %}<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="checkbox" name="areas" value="{{ a }}" class="rounded" {{ 'checked' if a|lower in atuais }}> {{ a }}</label>{% endfor %}
+    </div>
+    <button class="px-3 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700">Salvar público</button>
+    {% else %}
+    <p class="text-sm text-slate-500 dark:text-slate-400">Nenhuma área cadastrada nos colaboradores: a pesquisa vai para todos.</p>
+    {% endif %}
+  </form>
+
+  <div class="flex items-center gap-3">
+    <form method="POST" action="{{ url_for('pesquisa.publicar_pesquisa', id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700">Publicar para todos</button>
+    </form>
+    <form method="POST" action="{{ url_for('pesquisa.excluir_pesquisa', id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="text-sm text-red-700 dark:text-red-300 hover:underline">Excluir rascunho</button>
+    </form>
+  </div>
+  <p class="text-xs text-slate-500 dark:text-slate-400">Depois de publicada, as perguntas não podem mais ser alteradas.</p>
+</div>
+{% endblock %}

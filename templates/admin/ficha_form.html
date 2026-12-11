@@ -4,7 +4,7 @@
 {% block head %}
 {{ super() }}
 {% include 'admin/_rich_assets.html' %}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('[data-multiselect]').forEach(function(el) {
     var hiddenContainer = el.querySelector('[data-hidden-inputs]');

@@ -142,6 +142,19 @@
                         <input type="text" id="estado" name="estado" value="{{ empresa.estado or '' }}" maxlength="2" placeholder="Ex: SP"
                                class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white">
                     </div>
+
+                    {% set campo = 'w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white' %}
+                    {% set rot = 'block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300' %}
+                    <div class="md:col-span-2 border-t border-slate-200 dark:border-slate-700 pt-5">
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-location-dot text-brand-500 mr-1"></i> Endereço do escritório</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Aparece na página das vagas, com um link para o mapa, para o candidato saber onde fica a empresa. Deixe vazio se todas as vagas forem remotas.</p>
+                    </div>
+                    <div><label for="cep" class="{{ rot }}">CEP</label><input type="text" id="cep" name="cep" value="{{ empresa.cep or '' }}" maxlength="9" inputmode="numeric" placeholder="00000-000" autocomplete="postal-code" class="{{ campo }}"></div>
+                    <div id="cepSugestao" class="md:col-span-2" aria-live="polite" data-url="{{ url_for('admin.consultar_cep', cep='00000000') }}"></div>
+                    <div><label for="logradouro" class="{{ rot }}">Rua / Avenida</label><input type="text" id="logradouro" name="logradouro" value="{{ empresa.logradouro or '' }}" maxlength="150" class="{{ campo }}"></div>
+                    <div><label for="numero" class="{{ rot }}">Número</label><input type="text" id="numero" name="numero" value="{{ empresa.numero or '' }}" maxlength="20" class="{{ campo }}"></div>
+                    <div><label for="complemento" class="{{ rot }}">Complemento</label><input type="text" id="complemento" name="complemento" value="{{ empresa.complemento or '' }}" maxlength="80" placeholder="Sala, andar..." class="{{ campo }}"></div>
+                    <div><label for="bairro" class="{{ rot }}">Bairro</label><input type="text" id="bairro" name="bairro" value="{{ empresa.bairro or '' }}" maxlength="80" class="{{ campo }}"></div>
                 </div>
 
                 <div>
@@ -224,7 +237,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     // 1. Toggle de Ativo/Inativo
     const toggle = document.getElementById('toggle-ativo');
@@ -279,4 +292,5 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+<script src="{{ url_for('static', filename='js/empresa-cep.js') }}" defer></script>
 {% endblock %}

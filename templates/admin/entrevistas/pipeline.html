@@ -23,7 +23,7 @@
       </button>
     </form>
     {% endif %}
-    <button onclick="document.getElementById('addEtapaModal').classList.remove('hidden')"
+    <button data-show="addEtapaModal"
             class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium py-2 px-4 rounded-lg transition-colors text-sm flex items-center gap-2">
       <i class="fa-solid fa-plus"></i> Nova Etapa
     </button>
@@ -100,22 +100,22 @@
 
               {% if e.status == 'pendente' %}
               <div class="flex gap-1">
-                <button onclick="abrirAgendar('{{ e.id }}', '{{ c.nome }}', '{{ etapa.titulo }}')"
+                <button data-call="abrirAgendar" data-args='{{ [(e.id), (c.nome), (etapa.titulo)]|tojson }}'
                         class="text-[10px] px-2 py-0.5 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors">
                   Agendar
                 </button>
-                <button onclick="abrirAvaliacao('{{ e.id }}', '{{ c.nome }}', '{{ etapa.titulo }}')"
+                <button data-call="abrirAvaliacao" data-args='{{ [(e.id), (c.nome), (etapa.titulo)]|tojson }}'
                         class="text-[10px] px-2 py-0.5 bg-brand-600 hover:bg-brand-700 text-white rounded transition-colors">
                   Avaliar
                 </button>
               </div>
               {% elif e.status == 'agendado' %}
-              <button onclick="abrirAvaliacao('{{ e.id }}', '{{ c.nome }}', '{{ etapa.titulo }}')"
+              <button data-call="abrirAvaliacao" data-args='{{ [(e.id), (c.nome), (etapa.titulo)]|tojson }}'
                       class="text-[10px] px-2 py-0.5 bg-brand-600 hover:bg-brand-700 text-white rounded transition-colors">
                 Realizar
               </button>
               {% elif e.status == 'realizado' %}
-              <button onclick="abrirAvaliacao('{{ e.id }}', '{{ c.nome }}', '{{ etapa.titulo }}')"
+              <button data-call="abrirAvaliacao" data-args='{{ [(e.id), (c.nome), (etapa.titulo)]|tojson }}'
                       class="text-[10px] px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded transition-colors">
                 Aprovar/Reprovar
               </button>
@@ -195,7 +195,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit"
                 class="text-xs px-3 py-1.5 bg-pink-600 hover:bg-pink-700 text-white rounded-lg transition-colors flex items-center gap-1"
-                {% if not etapas %}onclick="alert('Adicione etapas de entrevista antes de iniciar.'); return false;"{% endif %}>
+                {% if not etapas %}data-alert="Adicione etapas de entrevista antes de iniciar."{% endif %}>
           <i class="fa-solid fa-play"></i> Iniciar Entrevistas
         </button>
       </form>
@@ -206,11 +206,11 @@
 {% endif %}
 
 <!-- Add Etapa Modal -->
-<div id="addEtapaModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
-  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md transition-colors" onclick="event.stopPropagation()">
+<div id="addEtapaModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" data-overlay-hide>
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md transition-colors" >
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-bold text-slate-900 dark:text-white">Nova Etapa de Entrevista</h3>
-      <button onclick="document.getElementById('addEtapaModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+      <button data-hide="addEtapaModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
         <i class="fa-solid fa-xmark text-xl"></i>
       </button>
     </div>
@@ -238,7 +238,7 @@
         </select>
       </div>
       <div class="flex justify-end gap-3 pt-2">
-        <button type="button" onclick="document.getElementById('addEtapaModal').classList.add('hidden')"
+        <button type="button" data-hide="addEtapaModal"
                 class="px-4 py-2 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
           Cancelar
         </button>
@@ -252,11 +252,11 @@
 </div>
 
 <!-- Avaliar Modal -->
-<div id="avaliarModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
-  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md transition-colors" onclick="event.stopPropagation()">
+<div id="avaliarModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" data-overlay-hide>
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md transition-colors" >
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-bold text-slate-900 dark:text-white">Avaliar Etapa</h3>
-      <button onclick="document.getElementById('avaliarModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+      <button data-hide="avaliarModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
         <i class="fa-solid fa-xmark text-xl"></i>
       </button>
     </div>
@@ -275,7 +275,7 @@
         </button>
         <button type="submit" name="status" value="reprovado"
                 class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors"
-                onclick="return confirm('Reprovar candidato nesta etapa?');">
+                data-confirm="Reprovar candidato nesta etapa?">
           <i class="fa-solid fa-xmark mr-1"></i> Reprovar
         </button>
       </div>
@@ -284,11 +284,11 @@
 </div>
 
 <!-- Agendar Modal -->
-<div id="agendarModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
-  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md transition-colors" onclick="event.stopPropagation()">
+<div id="agendarModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" data-overlay-hide>
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md transition-colors" >
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-bold text-slate-900 dark:text-white">Agendar Entrevista</h3>
-      <button onclick="document.getElementById('agendarModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+      <button data-hide="agendarModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
         <i class="fa-solid fa-xmark text-xl"></i>
       </button>
     </div>
@@ -308,7 +308,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 function abrirAvaliacao(entrevistaId, candidatoNome, etapaTitulo) {
   document.getElementById('avaliarInfo').textContent = candidatoNome + ' — ' + etapaTitulo;
   document.getElementById('avaliarForm').action = "{{ url_for('entrevista.avancar_etapa_route', id=0) }}".replace('0', entrevistaId);

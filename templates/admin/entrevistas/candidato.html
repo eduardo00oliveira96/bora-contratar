@@ -2,6 +2,7 @@
 {% block title %}Entrevista: {{ candidato.nome }} | Bora Contratar{% endblock %}
 
 {% block head %}
+{{ super() }}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 .obs-textarea {
@@ -143,7 +144,7 @@
           <p class="text-sm text-slate-600 dark:text-slate-400">
             <i class="fa-regular fa-phone mr-2 w-4 text-center"></i> {{ candidato.telefone or '—' }}
             {% if candidato.telefone %}
-            <button data-whatsapp='{{ {"telefone": candidato.telefone, "nome": candidato.nome, "vaga": (vaga.titulo if vaga else candidato.titulo_vaga), "data": (etapa_atual.agendado_para[8:10] + '/' + etapa_atual.agendado_para[5:7] + '/' + etapa_atual.agendado_para[:4] if etapa_atual and etapa_atual.agendado_para else ""), "hora": (etapa_atual.agendado_para[11:16] if etapa_atual and etapa_atual.agendado_para else ""), "gestor": (etapa_atual.etapas_entrevista.responsavel_papel|lower == "gestor" and etapa_atual.status == "agendado") if etapa_atual and etapa_atual.etapas_entrevista else false, "reprovado": candidato.status == "Reprovado"}|tojson }}' onclick="openModalWhatsApp(this)" class="text-emerald-500 hover:text-emerald-600 ml-2 transition-colors" title="Enviar WhatsApp">
+            <button data-whatsapp='{{ {"telefone": candidato.telefone, "nome": candidato.nome, "vaga": (vaga.titulo if vaga else candidato.titulo_vaga), "data": (etapa_atual.agendado_para[8:10] + '/' + etapa_atual.agendado_para[5:7] + '/' + etapa_atual.agendado_para[:4] if etapa_atual and etapa_atual.agendado_para else ""), "hora": (etapa_atual.agendado_para[11:16] if etapa_atual and etapa_atual.agendado_para else ""), "gestor": (etapa_atual.etapas_entrevista.responsavel_papel|lower == "gestor" and etapa_atual.status == "agendado") if etapa_atual and etapa_atual.etapas_entrevista else false, "reprovado": candidato.status == "Reprovado"}|tojson }}' data-call="openModalWhatsApp" data-args='{{ ["@this"]|tojson }}' class="text-emerald-500 hover:text-emerald-600 ml-2 transition-colors" title="Enviar WhatsApp">
               <i class="fa-brands fa-whatsapp"></i>
             </button>
             {% endif %}
@@ -168,12 +169,12 @@
         </div>
       </div>
       <div class="flex gap-3 mt-4 pt-3 border-t border-slate-100 dark:border-slate-700">
-        <button onclick="abrirModal('{{ url_for('entrevista.candidato_vista', id=candidato.id) }}', 'Perfil Completo')"
+        <button data-call="abrirModal" data-args='{{ [(url_for('entrevista.candidato_vista', id=candidato.id)), "Perfil Completo"]|tojson }}'
                 class="text-xs px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg transition-colors flex items-center gap-1">
           <i class="fa-solid fa-arrow-up-right-from-square"></i> Perfil Completo
         </button>
         {% if candidato.link_curriculo %}
-        <button onclick="abrirModal('{{ url_for('entrevista.candidato_curriculo', id=candidato.id) }}', 'Currículo', true)"
+        <button data-call="abrirModal" data-args='{{ [(url_for('entrevista.candidato_curriculo', id=candidato.id)), "Currículo", true]|tojson }}'
                 class="text-xs px-3 py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors flex items-center gap-1">
           <i class="fa-solid fa-file"></i> Currículo
         </button>
@@ -385,7 +386,7 @@
                       class="feedback-textarea w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
                       placeholder="Registre suas observações sobre a entrevista..."></textarea>
           </div>
-          <button onclick="executarAcao('finalizar')"
+          <button data-call="executarAcao" data-args='{{ ["finalizar"]|tojson }}'
                   class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white font-medium rounded-xl text-sm transition-colors">
             <i class="fa-solid fa-check"></i> Finalizar Entrevista
           </button>
@@ -415,15 +416,15 @@
                       placeholder="Adicione observações sobre a decisão (opcional)..."></textarea>
           </div>
           <div class="space-y-2">
-            <button onclick="executarAcao('aprovar')"
+            <button data-call="executarAcao" data-args='{{ ["aprovar"]|tojson }}'
                     class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-medium rounded-xl text-sm transition-colors">
               <i class="fa-solid fa-check"></i> Aprovar (próxima etapa)
             </button>
-            <button onclick="executarAcao('reprovar')"
+            <button data-call="executarAcao" data-args='{{ ["reprovar"]|tojson }}'
                     class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 text-white font-medium rounded-xl text-sm transition-colors">
               <i class="fa-solid fa-xmark"></i> Reprovar
             </button>
-            <button onclick="executarAcao('talento')"
+            <button data-call="executarAcao" data-args='{{ ["talento"]|tojson }}'
                     class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white font-medium rounded-xl text-sm transition-colors">
               <i class="fa-solid fa-star"></i> Banco de Talentos
             </button>
@@ -443,7 +444,7 @@
         <textarea id="feedbackTextoContratar"
                   class="feedback-textarea w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
                   placeholder="Observações sobre a contratação..."></textarea>
-        <button onclick="executarAcao('contratar')"
+        <button data-call="executarAcao" data-args='{{ ["contratar"]|tojson }}'
                 class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-medium rounded-xl text-sm transition-colors">
           <i class="fa-solid fa-handshake"></i> Contratar
         </button>
@@ -501,13 +502,13 @@
 </div>
 
 <!-- Modal -->
-<div id="modalOverlay" class="modal-overlay" onclick="if(event.target===event.currentTarget)fecharModal()">
-  <div class="modal-box" onclick="event.stopPropagation()">
+<div id="modalOverlay" class="modal-overlay" data-overlay="fecharModal">
+  <div class="modal-box" >
     <div class="modal-header">
       <span id="modalTitulo" class="text-sm font-bold text-slate-900 dark:text-white"></span>
       <div id="pdfControls" class="pdf-controls">
         <span class="page-info"><span id="pageCount">-</span> p&aacute;ginas</span>
-        <select id="zoomSelect" onchange="changeZoom(this.value)">
+        <select id="zoomSelect" data-onchange="changeZoom" data-args='{{ ["@value"]|tojson }}'>
           <option value="0.5">50%</option>
           <option value="0.75">75%</option>
           <option value="1">100%</option>
@@ -515,7 +516,7 @@
           <option value="2">200%</option>
         </select>
       </div>
-      <button class="modal-close" onclick="fecharModal()" title="Fechar">&times;</button>
+      <button class="modal-close" data-call="fecharModal" title="Fechar">&times;</button>
     </div>
     <div class="modal-body">
       <iframe id="modalIframe" src="about:blank"></iframe>
@@ -527,14 +528,14 @@
 </div>
 
 <!-- Modal: Agendar Entrevista com Gestor -->
-<div id="modalAgendar" class="modal-agendar" onclick="if(event.target===this)fecharModalAgendar()">
-  <div class="modal-agendar-box p-6" onclick="event.stopPropagation()">
+<div id="modalAgendar" class="modal-agendar" data-overlay="fecharModalAgendar">
+  <div class="modal-agendar-box p-6" >
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-bold text-slate-900 dark:text-white">
         <i class="fa-solid fa-calendar-check text-emerald-500 mr-2"></i>
         Agendar Entrevista com Gestor
       </h3>
-      <button onclick="fecharModalAgendar()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
+      <button data-call="fecharModalAgendar" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
         <i class="fa-solid fa-xmark text-lg"></i>
       </button>
     </div>
@@ -559,11 +560,11 @@
       </div>
       <div id="agendarErro" class="hidden text-sm text-red-600 dark:text-red-400"></div>
       <div class="flex gap-3 pt-1">
-        <button onclick="fecharModalAgendar()"
+        <button data-call="fecharModalAgendar"
                 class="flex-1 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors">
           Cancelar
         </button>
-        <button onclick="confirmarAgendamento()"
+        <button data-call="confirmarAgendamento"
                 class="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center justify-center gap-2">
           <i class="fa-solid fa-check"></i> Confirmar e Avançar
         </button>
@@ -573,14 +574,14 @@
 </div>
 
 <!-- Modal: Enviar WhatsApp -->
-<div id="modalWhatsApp" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50" onclick="if(event.target===this)closeModalWhatsApp()">
-  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-lg mx-4" onclick="event.stopPropagation()">
+<div id="modalWhatsApp" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50" data-overlay="closeModalWhatsApp">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-lg mx-4" >
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-bold text-slate-900 dark:text-white">
         <i class="fa-brands fa-whatsapp text-emerald-500 mr-2"></i>
         Enviar WhatsApp
       </h3>
-      <button onclick="closeModalWhatsApp()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
+      <button data-call="closeModalWhatsApp" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
         <i class="fa-solid fa-xmark text-lg"></i>
       </button>
     </div>
@@ -590,11 +591,11 @@
     <textarea id="whatsAppMsg" rows="7"
               class="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none resize-none mb-4"></textarea>
     <div class="flex gap-3">
-      <button onclick="closeModalWhatsApp()"
+      <button data-call="closeModalWhatsApp"
               class="flex-1 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors">
         Cancelar
       </button>
-      <button onclick="enviarWhatsApp()"
+      <button data-call="enviarWhatsApp"
               class="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center justify-center gap-2">
         <i class="fa-brands fa-whatsapp"></i> Enviar
       </button>
@@ -604,7 +605,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 var pdfDoc = null, currentZoom = 1.5;
@@ -745,7 +746,7 @@ function executarAcao(acao) {
 }
 
 function enviarAcao(acao, feedback, agendadoPara) {
-  const botoes = document.querySelectorAll('button[onclick*="executarAcao"]');
+  const botoes = document.querySelectorAll('button[data-call="executarAcao"]');
   botoes.forEach(b => b.disabled = true);
 
   let entrevistaId = null;
@@ -790,7 +791,7 @@ function abrirModalAgendar() {
 function fecharModalAgendar() {
   document.getElementById('modalAgendar').classList.remove('active');
   // Reabilitar botões
-  document.querySelectorAll('button[onclick*="executarAcao"]').forEach(b => b.disabled = false);
+  document.querySelectorAll('button[data-call="executarAcao"]').forEach(b => b.disabled = false);
 }
 
 function confirmarAgendamento() {

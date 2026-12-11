@@ -10,41 +10,30 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 _local = threading.local()  # um cliente por thread: o HTTP/2 compartilhado entre threads derruba conexões sob carga
-_tenant_id_padrao_cache = None
+
+# Só é usado pelos scripts de provisionamento (scripts/migrar_dados.py,
+# scripts/criar_superadmin.py). O app sempre trabalha com o tenant explícito
+# da sessão — ver get_tenant_id().
+TENANT_SLUG_PADRAO = "bora-contratar"
 
 def get_supabase_client() -> Client:
     if not hasattr(_local, "client"):
         _local.client = create_client(SUPABASE_URL, SUPABASE_KEY)
     return _local.client
 
-TENANT_SLUG_PADRAO = "bora-contratar"
 
-def get_tenant_id() -> str:
-    """Retorna o tenant_id do usuário autenticado na sessão atual.
+def get_tenant_id():
+    """Retorna o tenant_id do usuário autenticado na sessão atual, ou None.
 
-    Fora de um contexto de requisição autenticada (ex.: scripts, tarefas em
-    background), cai de volta para o tenant padrão fixo por slug.
+    Fora de um contexto de requisição autenticada (scripts, tarefas em
+    background) devolve None de propósito: cada chamador precisa passar o
+    tenant_id explícito. Um fallback silencioso para um tenant fixo fazia
+    consultas sem filtro de sessão lerem/escreverem dados de outra empresa.
     """
     if has_request_context():
         usuario = getattr(g, "usuario", None) or session.get("user")
         if usuario and usuario.get("tenant_id"):
             return usuario["tenant_id"]
-
-    return _get_tenant_id_padrao()
-
-def _get_tenant_id_padrao() -> str:
-    global _tenant_id_padrao_cache
-    if _tenant_id_padrao_cache is not None:
-        return _tenant_id_padrao_cache
-
-    client = get_supabase_client()
-    try:
-        result = client.table("tenants").select("id").eq("slug", TENANT_SLUG_PADRAO).limit(1).execute()
-        if result.data:
-            _tenant_id_padrao_cache = result.data[0]["id"]
-            return _tenant_id_padrao_cache
-    except Exception as e:
-        logger.error("Erro ao buscar tenant_id no Supabase: %s", e)
     return None
 
 def _apply_filters(query, filters: dict = None, in_filters: dict = None):

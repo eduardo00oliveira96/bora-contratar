@@ -38,7 +38,7 @@
                             <i class="fa-solid fa-pen-to-square"></i>
                         </a>
                         <form action="{{ url_for('admin.beneficios_excluir', id=b.id) }}" method="POST" class="inline"
-                            onsubmit="return confirm('Excluir este benefício? Ele será removido de todas as fichas técnicas que o utilizam.');">
+                            data-confirm="Excluir este benefício? Ele será removido de todas as fichas técnicas que o utilizam.">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="text-slate-400 hover:text-red-500 transition-colors">
                                 <i class="fa-solid fa-trash-can"></i>

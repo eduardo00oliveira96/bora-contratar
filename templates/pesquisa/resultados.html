@@ -1,0 +1,50 @@
+{% extends "admin_base.html" %}
+{% block title %}Resultados | Bora Contratar{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-5">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <a href="{{ url_for('pesquisa.inicio') }}" class="text-brand-600 hover:text-brand-700 font-medium text-sm dark:text-brand-400"><i class="fa-solid fa-arrow-left mr-2"></i> Pesquisas</a>
+      <h1 class="text-xl font-bold text-slate-900 dark:text-white mt-1">{{ p.titulo }} <span class="text-sm font-normal text-slate-500 dark:text-slate-400">· {{ 'aberta' if p.status == 'aberta' else 'encerrada' }}</span></h1>
+    </div>
+    <div class="flex items-center gap-3">
+      {% if p.status == 'aberta' %}
+      <form method="POST" action="{{ url_for('pesquisa.encerrar_pesquisa', id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="px-3 py-2 rounded-lg text-sm border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700">Encerrar pesquisa</button></form>
+      {% endif %}
+      <form method="POST" action="{{ url_for('pesquisa.excluir_pesquisa', id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="text-sm text-red-700 dark:text-red-300 hover:underline">Excluir tudo</button></form>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+    <p class="text-xs text-slate-500 dark:text-slate-400">Participação</p>
+    <p class="text-2xl font-bold text-slate-900 dark:text-white">{{ r.participantes }} de {{ r.elegiveis }} <span class="text-base font-normal text-slate-500 dark:text-slate-400">({{ r.taxa }}%)</span></p>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Público: {{ p.publico_areas|join(', ') if p.publico_areas else 'todos' }}</p>
+  </div>
+
+  {% if r.itens is none %}
+  <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 rounded-2xl p-5 text-sm">
+    Os resultados aparecem a partir de {{ r.minimo }} participantes. Com menos respostas, qualquer pessoa poderia ser identificada pelo que respondeu.
+  </div>
+  {% else %}
+  {% for i in r.itens %}
+  <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5">
+    <h2 class="text-sm font-bold text-slate-900 dark:text-white">{{ loop.index }}. {{ i.texto }}</h2>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">{{ i.total }} resposta(s){% if i.tipo == 'escala' and i.media is not none %} · média <strong>{{ i.media }}</strong> · {{ i.favoravel }}% favoráveis (4 e 5){% endif %}</p>
+    {% if i.tipo == 'texto' %}
+    <ul class="space-y-2 text-sm text-slate-700 dark:text-slate-200">{% for t in i.textos %}<li class="border-l-2 border-slate-200 dark:border-slate-600 pl-3 whitespace-pre-line">{{ t }}</li>{% else %}<li class="text-slate-500 dark:text-slate-400">Sem respostas.</li>{% endfor %}</ul>
+    {% else %}
+    <ul class="space-y-2">
+      {% for d in i.dist %}
+      <li><div class="flex justify-between text-xs text-slate-700 dark:text-slate-200 mb-0.5"><span>{{ d.rotulo }}</span><span>{{ d.qtd }} · {{ d.pct }}%</span></div>
+        <div class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden" role="presentation"><div class="h-full rounded-full bg-brand-500" style="width: {{ d.pct }}%"></div></div></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

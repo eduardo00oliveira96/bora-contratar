@@ -26,7 +26,7 @@
         <div><label for="pontos_fortes" class="{{ rotulo }}">Pontos fortes</label><textarea id="pontos_fortes" name="pontos_fortes" rows="4" maxlength="3000" class="{{ input }}">{{ dados.get('pontos_fortes') or '' }}</textarea></div>
         <div><label for="a_desenvolver" class="{{ rotulo }}">O que pode evoluir</label><textarea id="a_desenvolver" name="a_desenvolver" rows="4" maxlength="3000" class="{{ input }}">{{ dados.get('a_desenvolver') or '' }}</textarea></div>
         <div><label for="comentario" class="{{ rotulo }}">Comentário final</label><textarea id="comentario" name="comentario" rows="3" maxlength="3000" class="{{ input }}">{{ dados.get('comentario') or '' }}</textarea></div>
-        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700" onclick="return confirm('Enviar a avaliação? Depois de enviada não dá para alterar.');">Enviar avaliação</button>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-brand-600 hover:bg-brand-700" data-confirm="Enviar a avaliação? Depois de enviada não dá para alterar.">Enviar avaliação</button>
         {% endif %}
     </form>
 </div>

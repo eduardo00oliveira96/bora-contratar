@@ -2,7 +2,7 @@ import logging
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g
 from src.decorators import login_required, role_required
 from src.json_utils import lista_de_texto
-from src.validacao import url_http, cor_hex
+from src.validacao import url_http, cor_hex, uf as uf_valida, cep as cep_valido
 from models.vaga import (
     get_all_vagas, get_vaga_by_id, create_vaga, update_vaga,
     close_vaga, get_vagas_solicitadas,
@@ -26,15 +26,22 @@ from models.beneficio import (
     listar_beneficios, get_beneficio_by_id, criar_beneficio, get_beneficios_da_vaga, 
     atualizar_beneficio, excluir_beneficio
 )
+from services.geocodificar import geocodificar
+from services.cep import buscar_cep
+import requests as _requests
 from models.empresa import (
-    get_empresa_by_tenant_id, atualizar_empresa, 
+    get_empresa_by_tenant_id, atualizar_empresa, endereco_linha,
     get_setores_disponiveis, get_portes_disponiveis
 )
 from models.dashboard import (
     get_kpis, get_vagas_por_status, get_candidatos_por_status, 
     get_notas_distribuicao, get_vagas_por_mes, get_recentes
 )
+from models.relatorios import get_funil, PERIODOS
+from models.recusa import (MENSAGEM_PADRAO, carregar_recusaveis, recusar_em_lote, LIMITE_LOTE,
+                           listar_modelos as listar_modelos_recusa, salvar_modelo, excluir_modelo)
 from services.upload_curriculo import get_curriculo_url
+from models.candidato import anonimizar_candidato
 from services.upload_imagem import upload_imagem_empresa
 from services.obter_dados_vaga import obter_dados_vaga
 from ai.agente_avaliar_cv import avaliar_em_segundo_plano
@@ -94,6 +101,15 @@ def dashboard():
                          recentes_cands=recentes_cands)
 
 
+@admin_bp.route('/relatorios')
+@role_required('admin', 'rh', 'superadmin')
+def relatorios():
+    periodo = request.args.get('periodo', '90')
+    if periodo not in PERIODOS:
+        periodo = '90'
+    return render_template('admin/relatorios.html', periodo=periodo, r=get_funil(periodo))
+
+
 @admin_bp.route('/vagas')
 @role_required('admin', 'rh', 'superadmin')
 def vagas_listar():
@@ -124,6 +140,55 @@ def candidaturas_listar():
     return render_template('admin/candidaturas.html', candidaturas=candidaturas, total=total,
                            pagina=pagina, total_paginas=total_paginas, por_pagina=por_pagina,
                            busca=busca, status=status, busca_truncada=busca_truncada)
+
+
+@admin_bp.route('/candidaturas/recusar', methods=['POST'])
+@role_required('admin', 'rh', 'superadmin')
+def candidaturas_recusar():
+    return _tela_recusar(request.form.getlist('ids'))
+
+
+@admin_bp.route('/candidaturas/recusar/modelos/<uuid:modelo_id>/excluir', methods=['POST'])
+@role_required('admin', 'rh', 'superadmin')
+def candidaturas_recusar_modelo_excluir(modelo_id):
+    excluir_modelo(str(modelo_id))
+    flash("Modelo excluído.", "success")
+    return _tela_recusar(request.form.getlist('ids'))
+
+
+def _tela_recusar(ids):
+    if not ids:
+        flash("Selecione ao menos uma candidatura.", "warning")
+        return redirect(url_for('admin.candidaturas_listar'))
+    candidaturas = carregar_recusaveis(ids)
+    if not candidaturas:
+        flash("Nenhuma das candidaturas selecionadas pode ser recusada (já reprovadas ou contratadas).", "warning")
+        return redirect(url_for('admin.candidaturas_listar'))
+    return render_template('admin/recusar_lote.html', candidaturas=candidaturas,
+                           mensagem=MENSAGEM_PADRAO, modelos=listar_modelos_recusa(),
+                           limite=LIMITE_LOTE, truncado=len(set(ids)) > LIMITE_LOTE)
+
+
+@admin_bp.route('/candidaturas/recusar/confirmar', methods=['POST'])
+@role_required('admin', 'rh', 'superadmin')
+def candidaturas_recusar_confirmar():
+    mensagem = (request.form.get('mensagem') or '').strip()[:3000]
+    enviar = request.form.get('enviar_email') == '1'
+    if enviar and not mensagem:
+        flash("Escreva a mensagem ou desmarque o envio de e-mail.", "error")
+        return redirect(url_for('admin.candidaturas_listar'))
+    empresa = (g.usuario.get('tenants') or {}).get('nome') or ''
+    nome_modelo = (request.form.get('salvar_nome') or '').strip()
+    if nome_modelo and salvar_modelo(nome_modelo, mensagem):
+        flash(f"Modelo \"{nome_modelo[:60]}\" salvo.", "success")
+    recusados, sem_email = recusar_em_lote(request.form.getlist('ids'), mensagem, empresa, enviar)
+    aviso = f"{recusados} candidatura(s) recusada(s)."
+    if enviar:
+        aviso += f" E-mail enviado para {recusados - sem_email}."
+        if sem_email:
+            aviso += f" {sem_email} sem e-mail cadastrado."
+    flash(aviso, "success")
+    return redirect(url_for('admin.candidaturas_listar'))
 
 
 @admin_bp.route('/candidaturas/exportar.csv')
@@ -290,6 +355,17 @@ def candidato_detalhes(id):
     admissao = get_admissao_da_candidatura(str(id)) if candidato.get('status') == 'Contratado' else None
     return render_template('admin/candidato_detalhes.html', candidato=candidato, fortes=fortes, gaps=gaps,
                            admissao=admissao, admissao_rotulos=ADMISSAO_ROTULO)
+
+
+@admin_bp.route('/candidato/<uuid:id>/anonimizar', methods=['POST'])
+@role_required('admin', 'rh', 'superadmin')
+def candidato_anonimizar(id):
+    if request.form.get('confirmar') != 'sim':
+        flash("Marque a confirmação para apagar os dados do candidato.", "warning")
+        return redirect(url_for('admin.candidato_detalhes', id=id))
+    ok, mensagem = anonimizar_candidato(str(id))
+    flash(mensagem, "success" if ok else "error")
+    return redirect(url_for('admin.candidato_detalhes', id=id))
 
 
 @admin_bp.route('/candidato/<uuid:id>/selecionar', methods=['POST'])
@@ -583,6 +659,22 @@ def reprocessar_candidatura(candidatura_id):
     return redirect(url_for('admin.candidaturas_travadas'))
 
 
+@admin_bp.route('/empresa/cep/<cep>')
+@role_required('admin', 'superadmin')
+def consultar_cep(cep):
+    """Endereço oficial de um CEP, para a tela da empresa sugerir rua, bairro, cidade e UF."""
+    try:
+        dados = buscar_cep(cep)
+    except _requests.RequestException:
+        return {"erro": "servico"}, 503
+    return (dados, 200) if dados else ({"erro": "nao_encontrado"}, 404)
+
+
+def _sem_acento(texto):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (texto or "").casefold()) if unicodedata.category(c) != "Mn").strip()
+
+
 @admin_bp.route('/empresa/config', methods=['GET', 'POST'])
 @role_required('admin', 'superadmin')
 def configurar_empresa():
@@ -598,10 +690,22 @@ def configurar_empresa():
             "descricao_completa": request.form.get('descricao_completa'),
             "setor": request.form.get('setor'),
             "porte": request.form.get('porte'),
-            "cidade": request.form.get('cidade'),
-            "estado": request.form.get('estado'),
+            "cidade": (request.form.get('cidade') or '').strip()[:100] or None,
+            "logradouro": (request.form.get('logradouro') or '').strip()[:150] or None,
+            "numero": (request.form.get('numero') or '').strip()[:20] or None,
+            "complemento": (request.form.get('complemento') or '').strip()[:80] or None,
+            "bairro": (request.form.get('bairro') or '').strip()[:80] or None,
             "ativo": request.form.get('ativo') == 'on'
         }
+        # UF e CEP: formato válido ou vazio (vazio apaga); valor inválido não altera o que já estava salvo
+        for campo, valido, dica in (("estado", uf_valida, "use a sigla, como SP"), ("cep", cep_valido, "use 8 dígitos")):
+            bruto = (request.form.get(campo) or '').strip()
+            if not bruto:
+                data[campo] = None
+            elif valido(bruto):
+                data[campo] = valido(bruto)
+            else:
+                flash(f"O campo '{campo}' é inválido e não foi alterado ({dica}).", "warning")
         # Links e cores vão para href e CSS da página pública: só valores de formato seguro são gravados
         for campo, valido in (("website", url_http), ("linkedin", url_http),
                               ("cor_primaria", cor_hex), ("cor_secundaria", cor_hex)):
@@ -613,6 +717,43 @@ def configurar_empresa():
             else:
                 flash(f"O campo '{campo.replace('_', ' ')}' é inválido e não foi alterado "
                       "(links: comece com http:// ou https://; cores: #RRGGBB).", "warning")
+
+        # Coordenadas para o filtro "Perto de mim": só recalcula se o endereço mudou (ou se ainda não há coordenadas)
+        atual = get_empresa_by_tenant_id(tenant_id) or {}
+        novo = {**atual, **data}
+        # Confere o endereço com o CEP: avisa se a cidade/UF não bate e usa o nome oficial da rua na busca no mapa
+        oficial = None
+        if novo.get("cep"):
+            try:
+                oficial = buscar_cep(novo["cep"])
+            except _requests.RequestException:
+                oficial = None
+            if novo.get("cep") and oficial is None and "cep" in data:
+                flash("Não encontramos esse CEP. Confira os dígitos.", "warning")
+            elif oficial and (_sem_acento(oficial["cidade"]) != _sem_acento(novo.get("cidade"))
+                              or (oficial["estado"] or "").upper() != (novo.get("estado") or "").upper()):
+                flash(f"Esse CEP é de {oficial['cidade']} - {oficial['estado']}, mas a cidade informada é "
+                      f"{novo.get('cidade') or '(vazia)'} - {novo.get('estado') or '(vazia)'}. Confira o endereço.", "warning")
+                oficial = None
+        para_mapa = novo  # o que vai à busca no mapa; o endereço gravado continua como o admin digitou
+        if oficial and oficial["logradouro"]:
+            para_mapa = {**novo, "logradouro": oficial["logradouro"]}
+        linha = endereco_linha(novo)
+        if linha != atual.get("endereco_linha", "") or (linha and atual.get("lat") is None):
+            if not linha:
+                data["lat"] = data["lng"] = None
+            else:
+                lat, lng, precisao = geocodificar(para_mapa)
+                data["lat"], data["lng"] = lat, lng
+                if precisao in ("rua", "cep"):
+                    flash("Achamos a " + ("rua" if precisao == "rua" else "região do CEP") + " no mapa, mas não o número exato: "
+                          "a distância será calculada a partir dela.", "info")
+                elif precisao == "cidade":
+                    flash("Não achamos a rua nem o CEP no mapa: a distância será calculada pelo centro da cidade. "
+                          "Confira se a rua e o CEP estão escritos como nos Correios.", "warning")
+                elif not precisao:
+                    flash("Não foi possível localizar o endereço no mapa. Confira rua, cidade e UF; "
+                          "até lá, a empresa não aparece no filtro por distância.", "warning")
 
         logger.info(f"Tentando atualizar empresa para tenant {tenant_id}")
         

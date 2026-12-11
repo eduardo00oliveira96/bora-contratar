@@ -6,6 +6,7 @@ from models.colaborador import RH, get_por_usuario
 from models.feedback import TIPO_ROTULO, pendentes as feedbacks_pendentes
 from models.mural import LEITORES, PRESENCAS, TIPOS, aniversarios, feed
 from models.pdi import resumo as resumo_pdi
+from models.pesquisa import pendentes as pesquisas_pendentes
 from models.reuniao import resumo as resumo_reunioes
 from models.usuario import buscar_usuario_por_id
 from src.decorators import role_required
@@ -21,6 +22,8 @@ def _painel(usuario, colab, posts):
                for p in posts if p["exige_leitura"] and not p.get("li")]
     tarefas += [{"icone": "fa-solid fa-star-half-stroke", "titulo": f"{TIPO_ROTULO[a['tipo']]}" + (f": {a['colaborador_nome']}" if a["tipo"] == "gestor" else ""),
                  "detalhe": f"{a['ciclo']['titulo']} · até {a['ciclo']['prazo'][8:10]}/{a['ciclo']['prazo'][5:7]}", "url": url_for('feedback.avaliar', id=a["id"])} for a in fb]
+    tarefas += [{"icone": "fa-solid fa-square-poll-horizontal", "titulo": f"Pesquisa: {p['titulo']}", "detalhe": "Resposta anônima",
+                 "url": url_for('pesquisa.responder_pesquisa', id=p["id"])} for p in pesquisas_pendentes(usuario)]
     if reunioes["acoes_abertas"]:
         n = reunioes["acoes_abertas"]
         tarefas.append({"icone": "fa-solid fa-list-check", "titulo": f"{n} ação{'' if n == 1 else 'ões'} em aberto dos seus 1:1", "detalhe": "Combinados com o seu gestor",

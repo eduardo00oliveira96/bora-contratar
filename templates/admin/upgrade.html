@@ -124,7 +124,7 @@
         </li>
       </ul>
 
-      <button onclick="document.getElementById('upgrade-modal').classList.remove('hidden')"
+      <button data-show="upgrade-modal"
               class="w-full py-2.5 px-4 rounded-lg text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white transition-colors shadow-sm">
         <i class="fa-solid fa-crown mr-1.5"></i>Fazer Upgrade
       </button>
@@ -195,10 +195,10 @@
 
   <!-- Upgrade Modal -->
   <div id="upgrade-modal" class="fixed inset-0 z-[60] flex items-center justify-center hidden bg-black/60 backdrop-blur-sm px-4">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 transition-colors" onclick="event.stopPropagation()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 transition-colors" >
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-bold text-slate-900 dark:text-white">Solicitar Upgrade</h3>
-        <button onclick="document.getElementById('upgrade-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1">
+        <button data-hide="upgrade-modal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1">
           <i class="fa-solid fa-xmark text-xl"></i>
         </button>
       </div>
@@ -215,7 +215,7 @@
           <span class="text-slate-700 dark:text-slate-300">(11) 99999-8888</span>
         </div>
       </div>
-      <button onclick="document.getElementById('upgrade-modal').classList.add('hidden')"
+      <button data-hide="upgrade-modal"
               class="w-full py-2.5 px-4 rounded-lg text-sm font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
         Fechar
       </button>
@@ -224,7 +224,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.getElementById('upgrade-modal').addEventListener('click', function() {
   this.classList.add('hidden');
 });

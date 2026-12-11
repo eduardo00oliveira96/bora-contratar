@@ -115,7 +115,7 @@ def montar_corpo_email(titulo, mensagem, vaga_titulo, link, botao="Ver solicita√
 </div>
 <div style="padding:24px">
 <h2 style="color:#333;font-size:18px;margin:0 0 8px">{titulo}</h2>
-<p style="color:#555;line-height:1.5">{mensagem}</p>
+<p style="color:#555;line-height:1.5;white-space:pre-line">{mensagem}</p>
 <p style="color:#888;font-size:13px">Vaga: {vaga_titulo}</p>
 {botao_html}
 </div>

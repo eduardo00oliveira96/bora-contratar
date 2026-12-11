@@ -78,6 +78,7 @@ def criar_manual(data):
     return supabase_insert("colaboradores", {
         "tenant_id": t, "nome": nome, "email": (data.get("email") or "").strip()[:160] or None,
         "cargo": (data.get("cargo") or "").strip()[:120] or None,
+        "area": (data.get("area") or "").strip()[:60] or None,
         "data_inicio": _data(data.get("data_inicio"), "Data de início"),
         "data_nascimento": _data(data.get("data_nascimento"), "Data de nascimento"),
         "gestor_id": _gestor_valido(data.get("gestor_id"), t),
@@ -127,6 +128,7 @@ def atualizar(colaborador_id, data):
     t = get_tenant_id()
     campos = {
         "cargo": (data.get("cargo") or "").strip()[:120] or None,
+        "area": (data.get("area") or "").strip()[:60] or None,
         "email": (data.get("email") or "").strip()[:160] or None,
         "data_inicio": _data(data.get("data_inicio"), "Data de início"),
         "data_nascimento": _data(data.get("data_nascimento"), "Data de nascimento"),

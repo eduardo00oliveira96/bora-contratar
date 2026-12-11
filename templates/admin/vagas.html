@@ -111,7 +111,7 @@
   {% endfor %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   var searchInput = document.getElementById('searchInput');
   var statusFilter = document.getElementById('statusFilter');

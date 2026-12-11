@@ -12,10 +12,19 @@
         <p class="text-slate-500 dark:text-slate-400 text-sm">Prazo {{ br(ciclo.prazo) }} · {{ 'aberto' if aberto else 'encerrado' }}</p>
     </div>
     {% if aberto %}
+    <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ url_for('feedback.ciclo_editar', id=ciclo.id) }}" class="px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200">Editar</a>
+    {% if pode_excluir %}
+    <form action="{{ url_for('feedback.ciclo_excluir', id=ciclo.id) }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300" data-confirm="Excluir este ciclo? Ninguém respondeu ainda; as avaliações criadas serão apagadas.">Excluir</button>
+    </form>
+    {% endif %}
     <form action="{{ url_for('feedback.ciclo_encerrar', id=ciclo.id) }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700" onclick="return confirm('Encerrar o ciclo? As avaliações pendentes deixam de poder ser enviadas e os resultados são liberados.');">Encerrar e liberar resultados</button>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700" data-confirm="Encerrar o ciclo? As avaliações pendentes deixam de poder ser enviadas e os resultados são liberados.">Encerrar e liberar resultados</button>
     </form>
+    </div>
     {% endif %}
 </div>
 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">

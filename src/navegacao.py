@@ -37,6 +37,7 @@ class Secao:
 MENU = (
     Secao(None, (
         Item("Dashboard", "fa-solid fa-gauge-high", "admin.dashboard", GESTAO),
+        Item("Relatórios", "fa-solid fa-chart-line", "admin.relatorios", GESTAO),
         Item("Minhas solicitações", "fa-solid fa-list-check", "admin.dashboard", ("gestor",),
              casa=("solicitacao.detalhes", "solicitacao.ajustar")),
         Item("Aprovações pendentes", "fa-solid fa-clipboard-check", "admin.dashboard", ("aprovador",),
@@ -76,6 +77,8 @@ MENU = (
         Item("PDI", "fa-solid fa-seedling", "pdi.listar_pdis", (*GESTAO, "gestor"), casa=("pdi.novo", "pdi.detalhe")),
         Item("Feedback", "fa-solid fa-star-half-stroke", "feedback.inicio", (*GESTAO, "gestor"),
              casa=("feedback.ciclo_novo", "feedback.ciclo_detalhe", "feedback.avaliar", "feedback.ver_resultado")),
+        Item("Pesquisas", "fa-solid fa-square-poll-horizontal", "pesquisa.inicio", (*GESTAO, "gestor"),
+             casa=("pesquisa.nova", "pesquisa.editar", "pesquisa.ver_resultados", "pesquisa.responder_pesquisa")),
     )),
     Secao(None, (
         Item("Meu espaço", "fa-solid fa-house-user", "espaco.inicio", ("colaborador",),
@@ -85,6 +88,8 @@ MENU = (
         Item("Meu PDI", "fa-solid fa-seedling", "pdi.listar_pdis", ("colaborador",), casa=("pdi.detalhe",)),
         Item("Meu feedback", "fa-solid fa-star-half-stroke", "feedback.inicio", ("colaborador",),
              casa=("feedback.avaliar", "feedback.ver_resultado")),
+        Item("Pesquisas", "fa-solid fa-square-poll-horizontal", "pesquisa.inicio", ("colaborador",),
+             casa=("pesquisa.responder_pesquisa",)),
     )),
     Secao("Solicitações", (
         Item("Nova solicitação", "fa-solid fa-pen-to-square", "solicitacao.nova",

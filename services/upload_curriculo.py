@@ -59,3 +59,15 @@ def get_curriculo_url(file_path, expires_in=3600):
         logger.error("Erro ao gerar URL signed: %s", e)
         return None
 
+
+
+def remover_curriculos(caminhos):
+    """Apaga os arquivos do armazenamento. Devolve os caminhos que falharam (lista vazia = tudo removido)."""
+    falhas = []
+    for caminho in caminhos:
+        try:
+            get_supabase_client().storage.from_(BUCKET_NAME).remove([caminho])
+        except Exception as e:
+            logger.error("Erro ao remover currículo %s: %s", caminho, e)
+            falhas.append(caminho)
+    return falhas

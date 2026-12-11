@@ -15,19 +15,19 @@
 
 <div id="solicitacoes-app">
     <div class="flex gap-1 mb-6 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl w-fit">
-        <button onclick="mudarTab('pendentes')" id="tab-pendentes"
+        <button data-call="mudarTab" data-args='{{ ["pendentes"]|tojson }}' id="tab-pendentes"
             class="tab-btn px-4 py-2 text-sm font-medium rounded-lg transition-colors bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm">
             Pendentes {% if pendentes %}<span class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">{{ pendentes|length }}</span>{% endif %}
         </button>
-        <button onclick="mudarTab('em_aprovacao')" id="tab-em_aprovacao"
+        <button data-call="mudarTab" data-args='{{ ["em_aprovacao"]|tojson }}' id="tab-em_aprovacao"
             class="tab-btn px-4 py-2 text-sm font-medium rounded-lg transition-colors text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
             Em Aprovação {% if em_aprovacao %}<span class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">{{ em_aprovacao|length }}</span>{% endif %}
         </button>
-        <button onclick="mudarTab('aprovadas')" id="tab-aprovadas"
+        <button data-call="mudarTab" data-args='{{ ["aprovadas"]|tojson }}' id="tab-aprovadas"
             class="tab-btn px-4 py-2 text-sm font-medium rounded-lg transition-colors text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
             Aprovadas {% if aprovadas %}<span class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">{{ aprovadas|length }}</span>{% endif %}
         </button>
-        <button onclick="mudarTab('recusadas')" id="tab-recusadas"
+        <button data-call="mudarTab" data-args='{{ ["recusadas"]|tojson }}' id="tab-recusadas"
             class="tab-btn px-4 py-2 text-sm font-medium rounded-lg transition-colors text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
             Recusadas {% if recusadas %}<span class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300">{{ recusadas|length }}</span>{% endif %}
         </button>
@@ -60,8 +60,8 @@
 </div>
 
 <!-- Modal Recusar -->
-<div id="modal-recusa" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50" onclick="if(event.target===this)closeModal()">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 max-w-lg w-full mx-4" onclick="event.stopPropagation()">
+<div id="modal-recusa" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50" data-overlay="closeModal">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 max-w-lg w-full mx-4" >
         <div class="flex items-center gap-3 mb-4">
             <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/40 flex items-center justify-center">
                 <i class="fa-solid fa-ban text-red-600 dark:text-red-400"></i>
@@ -80,7 +80,7 @@
                     placeholder="Explique o motivo da recusa..."></textarea>
             </div>
             <div class="flex justify-end gap-3">
-                <button type="button" onclick="closeModal()"
+                <button type="button" data-call="closeModal"
                     class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium py-2 px-4 rounded-lg transition-colors text-sm">
                     Cancelar
                 </button>
@@ -93,7 +93,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 var tabAtual = 'pendentes';
 
 function mudarTab(tab) {

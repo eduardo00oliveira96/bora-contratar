@@ -47,7 +47,7 @@
                             class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium rounded-lg transition-colors mr-2">
                             <i class="fa-solid fa-clipboard-check"></i> Analisar
                         </a>
-                        <button onclick="openRecusar(this)"
+                        <button data-call="openRecusar" data-args='{{ ["@this"]|tojson }}'
                             data-id="{{ item.id }}"
                             data-titulo="{{ item.titulo|e }}"
                             class="inline-flex items-center gap-1 px-3 py-1.5 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 text-xs font-medium rounded-lg transition-colors">

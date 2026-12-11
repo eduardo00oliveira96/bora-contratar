@@ -17,6 +17,13 @@ from models.beneficio import copiar_beneficios_da_ficha, get_beneficios_da_vaga,
 from models.notificacao import notificar_gestor, notificar_rh, notificar_aprovadores
 
 solicitacao_bp = Blueprint('solicitacao', __name__, url_prefix='/solicitacao')
+
+# Enquanto o RH não começou a recrutar, quem pediu a vaga pode desistir
+CANCELAVEIS = ('solicitada', 'em_triagem', 'ajustes_pendentes', 'aguardando_aprovacao', 'aprovada', 'aprovada_ressalvas')
+
+
+def pode_cancelar(vaga, usuario):
+    return vaga.get('status_vaga') in CANCELAVEIS and usuario.get('id') in (vaga.get('criado_por'), vaga.get('gestor_owner_id'))
 logger = logging.getLogger(__name__)
 
 
@@ -123,7 +130,8 @@ def detalhes(id):
                          vaga=vaga,
                          aprovadores=aprovadores,
                          status_aprovacao=status_aprovacao,
-                         aprovacao_pendente=aprovacao_pendente)
+                         aprovacao_pendente=aprovacao_pendente,
+                         pode_cancelar=pode_cancelar(vaga, usuario))
 
 
 @solicitacao_bp.route('/<uuid:id>/triar', methods=['GET', 'POST'])
@@ -303,6 +311,23 @@ def recusar(id):
         f"{usuario.get('nome')} recusou sua solicitação. Motivo: {motivo}"
     )
     return redirect(url_for('admin.solicitacoes_listar'))
+
+
+@solicitacao_bp.route('/<uuid:id>/cancelar', methods=['POST'])
+@login_required
+def cancelar(id):
+    usuario = g.usuario
+    vaga = get_vaga_by_id(str(id))
+    if not vaga or not pode_cancelar(vaga, usuario):
+        flash("Esta solicitação não pode ser cancelada por você agora.", "warning")
+        return redirect(url_for('admin.dashboard'))
+    atualizar_status_vaga(str(id), "encerrada", {"ativo": False, "observacoes_rh": "Cancelada pelo solicitante."})
+    aviso = f"{usuario.get('nome')} cancelou a solicitação '{vaga.get('titulo')}'."
+    notificar_rh(vaga, "solicitacao_cancelada", "Solicitação cancelada", aviso)
+    if vaga.get("status_vaga") == "aguardando_aprovacao":
+        notificar_aprovadores(vaga, "solicitacao_cancelada", "Solicitação cancelada", aviso)
+    flash("Solicitação cancelada.", "info")
+    return redirect(url_for('admin.dashboard'))
 
 
 @solicitacao_bp.route('/<uuid:id>/ajustar', methods=['GET', 'POST'])

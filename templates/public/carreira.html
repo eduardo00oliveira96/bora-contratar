@@ -27,7 +27,7 @@
       <h1 class="pt-h1">{{ empresa.nome }}</h1>
       {% if empresa.descricao_curta %}<p class="pt-lede">{{ empresa.descricao_curta }}</p>{% endif %}
       <ul class="pt-meta">
-        {% if empresa.cidade %}<li><i class="fa-solid fa-location-dot" aria-hidden="true"></i>{{ empresa.cidade }}{% if empresa.estado %}, {{ empresa.estado }}{% endif %}</li>{% endif %}
+        {% if empresa.endereco_linha %}<li><i class="fa-solid fa-location-dot" aria-hidden="true"></i>{{ empresa.endereco_linha }}{% if empresa.mapa_url %} <a href="{{ empresa.mapa_url }}" target="_blank" rel="noopener" class="pt-maplink">Ver no mapa</a>{% endif %}</li>{% endif %}
         {% if empresa.setor %}<li><i class="fa-solid fa-briefcase" aria-hidden="true"></i>{{ empresa.setor }}</li>{% endif %}
         {% if empresa.porte %}<li><i class="fa-solid fa-building" aria-hidden="true"></i>Empresa {{ empresa.porte|lower }}</li>{% endif %}
         {% if empresa.linkedin %}<li><a href="{{ empresa.linkedin }}" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin" aria-hidden="true"></i>LinkedIn</a></li>{% endif %}
@@ -38,7 +38,7 @@
 
 <section class="pt-wrap pt-sec" id="vagas" aria-labelledby="vagasTitulo">
   <div class="pt-sec__head">
-    <h2 class="pt-h2" id="vagasTitulo">Vagas abertas <span class="pt-count">{{ vagas_abertas|length }}</span></h2>
+    <h2 class="pt-h2" id="vagasTitulo">Vagas na {{ empresa.nome }} <span class="pt-count">{{ vagas_abertas|length }}</span></h2>
   </div>
 
   {% if vagas_abertas %}
@@ -55,8 +55,10 @@
 
 {% if empresa.descricao_completa %}
 <section class="pt-wrap pt-sec" aria-labelledby="sobreTitulo">
-  <h2 class="pt-h2" id="sobreTitulo">Sobre a {{ empresa.nome }}</h2>
-  <p class="pt-prose pt-pre">{{ empresa.descricao_completa }}</p>
+  <div class="pt-block">
+    <h2 class="pt-block__title" id="sobreTitulo"><i class="fa-solid fa-building" aria-hidden="true"></i> Quem somos</h2>
+    <p class="pt-prose pt-pre">{{ empresa.descricao_completa }}</p>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

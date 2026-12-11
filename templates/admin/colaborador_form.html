@@ -24,6 +24,10 @@
         <input id="cargo" name="cargo" type="text" maxlength="120" value="{{ dados.get('cargo', '') }}" class="{{ input }}">
     </div>
     <div>
+        <label for="area" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Área</label>
+        <input id="area" name="area" type="text" maxlength="60" value="{{ dados.get('area', '') }}" placeholder="Ex.: Vendas, Financeiro" class="{{ input }}">
+    </div>
+    <div>
         <label for="data_nascimento" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data de nascimento <span class="text-slate-400 font-normal">(só dia e mês vão ao mural de aniversários)</span></label>
         <input id="data_nascimento" name="data_nascimento" type="date" value="{{ dados.get('data_nascimento', '') }}" class="{{ input }}">
     </div>

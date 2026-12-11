@@ -133,7 +133,7 @@
                         <label class="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                             <input type="radio" name="parecer_rh" value="validada" checked
                                 class="text-emerald-600 focus:ring-emerald-500"
-                                onchange="toggleFichaTecnica(true)">
+                                data-onchange="toggleFichaTecnica" data-args='{{ [true]|tojson }}'>
                             <div>
                                 <p class="text-sm font-semibold text-slate-900 dark:text-white">Validar e Encaminhar</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Preencher ficha técnica e enviar para aprovação</p>
@@ -142,7 +142,7 @@
                         <label class="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                             <input type="radio" name="parecer_rh" value="ajustes"
                                 class="text-amber-600 focus:ring-amber-500"
-                                onchange="toggleFichaTecnica(false)">
+                                data-onchange="toggleFichaTecnica" data-args='{{ [false]|tojson }}'>
                             <div>
                                 <p class="text-sm font-semibold text-slate-900 dark:text-white">Solicitar Ajustes</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Devolver para o solicitante complementar</p>
@@ -151,7 +151,7 @@
                         <label class="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                             <input type="radio" name="parecer_rh" value="reprovada_rh"
                                 class="text-red-600 focus:ring-red-500"
-                                onchange="toggleFichaTecnica(false)">
+                                data-onchange="toggleFichaTecnica" data-args='{{ [false]|tojson }}'>
                             <div>
                                 <p class="text-sm font-semibold text-slate-900 dark:text-white">Reprovar</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Reprovar solicitação com justificativa</p>
@@ -196,7 +196,7 @@
 </div>
 </form>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 function toggleFichaTecnica(show) {
     var section = document.getElementById('ficha_tecnica_section');
     var aprovadores = document.getElementById('aprovadores_section');

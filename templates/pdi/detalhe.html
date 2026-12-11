@@ -40,12 +40,12 @@
                         {% if ativo %}
                         <form action="{{ url_for('pdi.meta_situacao', id=pdi.id, meta_id=m.id) }}" method="POST" class="flex items-center gap-2">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <select name="status" aria-label="Situação da meta" onchange="this.form.submit()" class="{{ input }} w-auto">{% for k, v in metas_rotulo.items() %}<option value="{{ k }}" {{ 'selected' if m.status == k }}>{{ v }}</option>{% endfor %}</select>
+                            <select name="status" aria-label="Situação da meta" data-auto-submit class="{{ input }} w-auto">{% for k, v in metas_rotulo.items() %}<option value="{{ k }}" {{ 'selected' if m.status == k }}>{{ v }}</option>{% endfor %}</select>
                             <noscript><button type="submit" class="text-xs text-brand-600 dark:text-brand-400">salvar</button></noscript>
                         </form>
                         {% else %}<span class="text-xs text-slate-500">{{ metas_rotulo[m.status] }}</span>{% endif %}
                     </div>
-                    {% if ativo and gestor %}<form action="{{ url_for('pdi.meta_remover', id=pdi.id, meta_id=m.id) }}" method="POST" class="mt-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-600 dark:text-red-400" onclick="return confirm('Remover esta meta?');">remover meta</button></form>{% endif %}
+                    {% if ativo and gestor %}<form action="{{ url_for('pdi.meta_remover', id=pdi.id, meta_id=m.id) }}" method="POST" class="mt-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="text-xs text-red-600 dark:text-red-400" data-confirm="Remover esta meta?">remover meta</button></form>{% endif %}
                 </li>
                 {% else %}<li class="text-sm text-slate-500 dark:text-slate-400">Nenhuma meta ainda.</li>{% endfor %}
             </ul>
@@ -73,8 +73,8 @@
         </form>
         <form action="{{ url_for('pdi.encerrar_pdi', id=pdi.id) }}" method="POST" class="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-700">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" name="resultado" value="concluido" class="w-full py-2 px-4 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700" onclick="return confirm('Concluir este PDI? Depois não dá para editar.');">Concluir PDI</button>
-            <button type="submit" name="resultado" value="cancelado" class="w-full py-2 px-4 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 dark:text-red-400" onclick="return confirm('Cancelar este PDI?');">Cancelar PDI</button>
+            <button type="submit" name="resultado" value="concluido" class="w-full py-2 px-4 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700" data-confirm="Concluir este PDI? Depois não dá para editar.">Concluir PDI</button>
+            <button type="submit" name="resultado" value="cancelado" class="w-full py-2 px-4 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 dark:text-red-400" data-confirm="Cancelar este PDI?">Cancelar PDI</button>
         </form>
     </div>
     {% endif %}

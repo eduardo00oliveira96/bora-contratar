@@ -21,7 +21,7 @@
         <a href="{{ url_for('admissao.detalhe', id=adm.id) }}" class="text-brand-600 hover:text-brand-700 font-medium dark:hover:text-brand-300">Ir para a admissão <i class="fa-solid fa-arrow-right ml-1"></i></a>
     </div>
 </div>
-<script>
+<script nonce="{{ csp_nonce }}">
 document.getElementById('copiar').addEventListener('click', function () {
   var i = document.getElementById('link'); i.select();
   (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.resolve(document.execCommand('copy')))

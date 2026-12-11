@@ -34,7 +34,7 @@
         </thead>
         <tbody>
           {% for c in travadas %}
-          <tr style="border-bottom:1px solid var(--border-color);transition:background .15s;" onmouseover="this.style.background='rgba(255,255,255,.04)'" onmouseout="this.style.background=''">
+          <tr style="border-bottom:1px solid var(--border-color);transition:background .15s;">
             <td style="padding:.85rem 1rem;">
               <div style="font-weight:500;color:var(--text-primary);">{{ c.nome or '—' }}</div>
               <div style="font-size:.8rem;color:var(--text-secondary);">{{ c.email_candidato or '' }}</div>
@@ -42,8 +42,8 @@
             <td style="padding:.85rem 1rem;color:var(--text-primary);">{{ c.titulo_vaga or '—' }}</td>
             <td style="padding:.85rem 1rem;color:var(--text-secondary);font-size:.85rem;">{{ c.created_at[:16].replace('T', ' ') if c.created_at else '—' }}</td>
             <td style="padding:.85rem 1rem;text-align:center;">
-              <form method="POST" action="{{ url_for('admin.reprocessar_candidatura', candidatura_id=c.id) }}" onsubmit="return confirm('Reprocessar análise de IA para {{ c.nome }}?')">
-                <button type="submit" class="btn btn-warning btn-sm" style="background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);color:#b45309;padding:.4rem .9rem;border-radius:.5rem;font-size:.8rem;cursor:pointer;font-weight:500;transition:all .2s;" onmouseover="this.style.background='rgba(245,158,11,.25)'" onmouseout="this.style.background='rgba(245,158,11,.15)'">
+              <form method="POST" action="{{ url_for('admin.reprocessar_candidatura', candidatura_id=c.id) }}" data-confirm="Reprocessar análise de IA para {{ c.nome }}?">
+                <button type="submit" class="btn btn-warning btn-sm" style="background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);color:#b45309;padding:.4rem .9rem;border-radius:.5rem;font-size:.8rem;cursor:pointer;font-weight:500;transition:all .2s;">
                   🔄 Reprocessar
                 </button>
               </form>

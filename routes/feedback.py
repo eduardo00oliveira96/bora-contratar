@@ -2,8 +2,8 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 from models.colaborador import RH
 from models.feedback import (
-    NOTA_ROTULO, TIPO_ROTULO, abrir_avaliacao, avaliacoes_do_ciclo, criar_ciclo, encerrar_ciclo, enviar, get_ciclo,
-    listar_ciclos, pendentes, resultado, resultados,
+    NOTA_ROTULO, TIPO_ROTULO, abrir_avaliacao, avaliacoes_do_ciclo, criar_ciclo, editar_ciclo, encerrar_ciclo, enviadas_do_ciclo,
+    enviar, excluir_ciclo, get_ciclo, listar_ciclos, pendentes, resultado, resultados,
 )
 from src.decorators import role_required
 
@@ -39,7 +39,40 @@ def ciclo_detalhe(id):
     ciclo = get_ciclo(str(id))
     if not ciclo:
         abort(404)
-    return render_template('feedback/ciclo_detalhe.html', ciclo=ciclo, quadro=avaliacoes_do_ciclo(str(id)))
+    return render_template('feedback/ciclo_detalhe.html', ciclo=ciclo, quadro=avaliacoes_do_ciclo(str(id)),
+                           pode_excluir=ciclo['status'] == 'aberto' and not enviadas_do_ciclo(str(id)))
+
+
+@feedback_bp.route('/ciclos/<uuid:id>/editar', methods=['GET', 'POST'])
+@role_required(*RH)
+def ciclo_editar(id):
+    ciclo = get_ciclo(str(id))
+    if not ciclo:
+        abort(404)
+    if request.method == 'POST':
+        try:
+            editar_ciclo(ciclo, request.form)
+        except ValueError as e:
+            flash(str(e), "warning")
+            return render_template('feedback/ciclo_novo.html', dados=request.form, ciclo=ciclo)
+        flash("Ciclo atualizado.", "success")
+        return redirect(url_for('feedback.ciclo_detalhe', id=id))
+    return render_template('feedback/ciclo_novo.html', dados=ciclo, ciclo=ciclo)
+
+
+@feedback_bp.route('/ciclos/<uuid:id>/excluir', methods=['POST'])
+@role_required(*RH)
+def ciclo_excluir(id):
+    ciclo = get_ciclo(str(id))
+    if not ciclo:
+        abort(404)
+    try:
+        excluir_ciclo(ciclo)
+    except ValueError as e:
+        flash(str(e), "warning")
+        return redirect(url_for('feedback.ciclo_detalhe', id=id))
+    flash("Ciclo excluído.", "success")
+    return redirect(url_for('feedback.inicio'))
 
 
 @feedback_bp.route('/ciclos/<uuid:id>/encerrar', methods=['POST'])

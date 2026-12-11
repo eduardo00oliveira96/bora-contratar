@@ -1,5 +1,7 @@
 # Identidade Visual — Bora Contratar
 
+> Esta e a cartilha unica de estilos: qualquer cor, fonte ou padrao novo entra aqui antes de entrar no codigo.
+
 ## Visão Geral
 
 | Item | Detalhe |
@@ -24,8 +26,11 @@ Customizadas via `tailwind.config.colors.brand` no `base.html`:
 |-------|-----|----------|-----|
 | brand-50 | `#fff7ed` | orange-50 | Fundo badge / hover claro |
 | brand-100 | `#ffedd5` | orange-100 | Fundo hover claro |
+| brand-300 | `#fdba74` | orange-300 | Texto de destaque em fundo escuro |
+| brand-400 | `#fb923c` | orange-400 | Texto de destaque em fundo escuro |
 | brand-500 | `#f97316` | orange-500 | Icones, grafico linha, hover |
-| brand-600 | `#ea580c` | orange-600 | Botoes primarios, links, logo |
+| brand-600 | `#c2410c` | orange-700 | Botoes primarios, links, logo (texto branco sobre ele passa AA, 5:1) |
+| brand-700 | `#9a3412` | orange-800 | Hover dos botoes primarios |
 | brand-900 | `#7c2d12` | orange-900 | Texto em fundo claro da marca |
 
 ### Cores Neutras (Fundo e Texto)
