@@ -21,7 +21,7 @@ def app():
 
 @pytest.fixture
 def banco():
-    from database.conexao_supabase import get_supabase_client
+    from apps.core.conexao_supabase import get_supabase_client
 
     return get_supabase_client()
 
@@ -36,7 +36,7 @@ def empresa(banco):
 
 
 def test_email_chega_ao_envio(app, monkeypatch):
-    import services.email_service as es
+    import apps.core.email_service as es
 
     enviados = []
     monkeypatch.setattr(es, "_enviar_email_sync", lambda *a: enviados.append(a))
@@ -48,7 +48,7 @@ def test_email_chega_ao_envio(app, monkeypatch):
 
 def test_divulgar_salario_segue_o_formulario(app, empresa):
     from flask import g
-    from models.vaga import create_vaga, get_vaga_by_id, update_vaga
+    from apps.vagas.models.vaga import create_vaga, get_vaga_by_id, update_vaga
 
     with app.test_request_context():
         g.usuario = {"tenant_id": empresa["tenant"], "id": empresa["usuario"]}
@@ -75,7 +75,7 @@ def _candidatura(banco, empresa, status):
 @pytest.mark.parametrize("acao,esperado", [("aprovado", "Aprovado_Entrevistas"), ("reprovado", "Reprovado")])
 def test_avancar_etapa_notifica_sem_erro(app, banco, empresa, acao, esperado):
     from flask import g
-    from models.entrevista import avancar_etapa
+    from apps.entrevistas.models.entrevista import avancar_etapa
 
     _, cdt, ent = _candidatura(banco, empresa, "Em_Entrevistas")
     with app.test_request_context():
@@ -150,7 +150,7 @@ def test_banco_aceita_status_ajustes_pendentes(banco, empresa):
 
 def test_etapa_nova_chega_aos_candidatos_em_andamento(app, banco, empresa):
     from flask import g
-    from models.entrevista import adicionar_etapa, avancar_etapa, get_progresso_candidato
+    from apps.entrevistas.models.entrevista import adicionar_etapa, avancar_etapa, get_progresso_candidato
 
     vaga, cdt, ent = _candidatura(banco, empresa, "Em_Entrevistas")
     with app.test_request_context():
@@ -165,7 +165,7 @@ def test_etapa_nova_chega_aos_candidatos_em_andamento(app, banco, empresa):
 
 def test_reprovado_nao_volta_ao_agendar(app, banco, empresa):
     from flask import g
-    from models.entrevista import iniciar_entrevistas_candidato
+    from apps.entrevistas.models.entrevista import iniciar_entrevistas_candidato
 
     vaga, cdt, _ = _candidatura(banco, empresa, "Reprovado")
     with app.test_request_context():
@@ -176,7 +176,7 @@ def test_reprovado_nao_volta_ao_agendar(app, banco, empresa):
 
 def test_reprocessar_ia_nao_mexe_em_quem_esta_em_entrevistas(app, banco, empresa):
     from flask import g
-    from models.candidatura import reset_candidatura_ai_eval
+    from apps.candidaturas.models.candidatura import reset_candidatura_ai_eval
 
     _, cdt, _ = _candidatura(banco, empresa, "Em_Entrevistas")
     banco.table("candidaturas").update({"nota": 88}).eq("id", cdt).execute()
@@ -213,8 +213,8 @@ def migration_018(banco):
 
 def test_beneficios_da_vaga_por_id(app, banco, empresa, migration_018):
     from flask import g
-    from models.beneficio import copiar_beneficios_da_ficha, get_beneficios_da_vaga, set_beneficios_da_vaga
-    from routes.admin import _beneficios_do_form
+    from apps.vagas.models.beneficio import copiar_beneficios_da_ficha, get_beneficios_da_vaga, set_beneficios_da_vaga
+    from apps.vagas.forms import beneficios_do_form
 
     t = empresa["tenant"]
     outro = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
@@ -233,7 +233,7 @@ def test_beneficios_da_vaga_por_id(app, banco, empresa, migration_018):
             set_beneficios_da_vaga(vaga, [vr, vt])
             banco.table("beneficios").update({"nome": "Vale Refeição"}).eq("id", vr).execute()  # renomear vale para a vaga
             assert [b["nome"] for b in get_beneficios_da_vaga(vaga)] == ["Vale Refeição", "VT"]
-            assert _beneficios_do_form({"id": vaga})["beneficios_marcados"] == {vr, vt}
+            assert beneficios_do_form({"id": vaga})["beneficios_marcados"] == {vr, vt}
             banco.table("beneficios").delete().eq("id", vt).execute()  # apagar do catálogo tira da vaga
             assert [b["id"] for b in get_beneficios_da_vaga(vaga)] == [vr]
     finally:
@@ -263,8 +263,8 @@ def migration_016(banco):
 
 def test_admissao_snapshot_token_e_isolamento(app, banco, empresa, migration_016):
     from flask import g
-    from models.admissao import iniciar_admissao, link_valido, obter_por_token, reenviar_admissao
-    from models.admissao_modelo import arquivar_modelo, atualizar_modelo, get_modelo
+    from apps.admissao.models.admissao import iniciar_admissao, link_valido, obter_por_token, reenviar_admissao
+    from apps.admissao.models.admissao_modelo import arquivar_modelo, atualizar_modelo, get_modelo
 
     t = empresa["tenant"]
     modelo = _modelo(t, banco)
@@ -287,7 +287,7 @@ def test_admissao_snapshot_token_e_isolamento(app, banco, empresa, migration_016
                 arquivar_modelo(modelo)
             g.usuario = {"tenant_id": outro, "id": empresa["usuario"]}  # empresa B não enxerga nada da A
             assert get_modelo(modelo) is None
-            from models.admissao import get_admissao
+            from apps.admissao.models.admissao import get_admissao
             assert get_admissao(adm["id"]) is None
     finally:
         banco.table("tenants").delete().eq("id", outro).execute()
@@ -295,7 +295,7 @@ def test_admissao_snapshot_token_e_isolamento(app, banco, empresa, migration_016
 
 def test_admissao_exige_contratado(app, banco, empresa, migration_016):
     from flask import g
-    from models.admissao import iniciar_admissao
+    from apps.admissao.models.admissao import iniciar_admissao
 
     _, cdt, _ = _candidatura(banco, empresa, "Em_Entrevistas")
     with app.test_request_context():
@@ -419,9 +419,9 @@ def test_erro_ao_criar_ficha_continua_em_modo_criacao(app, banco, empresa, migra
 def admissao_aberta(app, banco, empresa, migration_016):
     """Admissão pronta (formulário com 4 campos) e o token do link; limpa os arquivos do storage no fim."""
     from flask import g
-    from models.admissao import iniciar_admissao
-    from routes.auth import limiter
-    from services.upload_documento import apagar_documentos
+    from apps.admissao.models.admissao import iniciar_admissao
+    from apps.core.limiter import limiter
+    from apps.admissao.services.upload_documento import apagar_documentos
 
     t = empresa["tenant"]
     campos = [
@@ -511,7 +511,7 @@ def test_link_bloqueia_apos_erros_de_cpf_e_expira(app, banco, admissao_aberta):
 
 def test_reenviar_link_derruba_quem_ja_tinha_aberto(app, banco, empresa, admissao_aberta):
     from flask import g
-    from models.admissao import reenviar_admissao
+    from apps.admissao.models.admissao import reenviar_admissao
 
     a = admissao_aberta
     cli = app.test_client()
@@ -652,8 +652,8 @@ def test_pedir_ajustes_prorroga_o_link(app, banco, empresa, admissao_aberta, mig
 
 def test_exportar_excluir_e_purgar(app, banco, empresa, admissao_aberta, migration_017):
     from datetime import datetime, timedelta, timezone
-    from models.admissao import purgar_vencidas
-    from services.upload_documento import BUCKET
+    from apps.admissao.models.admissao import purgar_vencidas
+    from apps.admissao.services.upload_documento import BUCKET
 
     a = admissao_aberta
     _candidato_envia(app, a)
@@ -685,7 +685,7 @@ def test_envio_do_candidato_adia_a_purga(app, banco, empresa, admissao_aberta, m
 
 def test_solicitacao_com_data_em_branco(app, empresa):
     from flask import g
-    from models.vaga import criar_solicitacao
+    from apps.vagas.models.vaga import criar_solicitacao
 
     with app.test_request_context():
         g.usuario = {"tenant_id": empresa["tenant"], "id": empresa["usuario"]}
@@ -781,8 +781,8 @@ def _usuario(banco, tenant, nome, papel):
 
 
 def test_concluir_admissao_cria_colaborador(banco, empresa, migration_016, migration_021):
-    from models.admissao import concluir
-    from models.colaborador import criar_da_admissao
+    from apps.admissao.models.admissao import concluir
+    from apps.colaboradores.models.colaborador import criar_da_admissao
 
     t = empresa["tenant"]
     vaga, cdt, _ = _candidatura(banco, empresa, "Contratado")
@@ -824,7 +824,7 @@ def test_gestor_so_ve_o_proprio_time(app, banco, empresa, migration_021):
 
 def test_colaborador_desligar_reativar_e_gestor_de_outra_empresa(app, banco, empresa, migration_021):
     from flask import g
-    from models.colaborador import criar_manual, desligar, get_colaborador, reativar
+    from apps.colaboradores.models.colaborador import criar_manual, desligar, get_colaborador, reativar
 
     t = empresa["tenant"]
     outro = banco.table("tenants").insert({"nome": "O", "slug": "o-" + secrets.token_hex(3)}).execute().data[0]["id"]
@@ -860,7 +860,7 @@ def migration_022(banco, migration_021):
 def test_convite_cria_acesso_do_colaborador(app, banco, empresa, migration_022, monkeypatch):
     import uuid
 
-    import routes.convite as convite
+    import apps.usuarios.routes.convite as convite
 
     t = empresa["tenant"]
     monkeypatch.setattr(convite, "_criar_auth_user", lambda email, senha: str(uuid.uuid4()))  # sem tocar no Supabase Auth
@@ -910,7 +910,7 @@ def test_convite_cria_acesso_do_colaborador(app, banco, empresa, migration_022, 
         # desligar derruba o acesso; reativar devolve
         from flask import g
 
-        from models.colaborador import desligar, reativar
+        from apps.colaboradores.models.colaborador import desligar, reativar
         with app.test_request_context():
             g.usuario = {"tenant_id": t, "id": empresa["usuario"], "papel": "rh"}
             desligar(colab["id"])
@@ -924,7 +924,7 @@ def test_convite_cria_acesso_do_colaborador(app, banco, empresa, migration_022, 
 def test_convite_vencido_ou_de_desligado_nao_vale(app, banco, empresa, migration_022):
     from flask import g
 
-    from models.colaborador import colaborador_do_convite, desligar, gerar_convite
+    from apps.colaboradores.models.colaborador import colaborador_do_convite, desligar, gerar_convite
 
     t = empresa["tenant"]
     colab = banco.table("colaboradores").insert({"tenant_id": t, "nome": "Bia", "email": "bia@x.com"}).execute().data[0]
@@ -1110,7 +1110,7 @@ def migration_025(banco, migration_024):
 
 
 def test_mural_imagens_e_anexos(app, banco, empresa, migration_025):
-    from services import upload_mural
+    from apps.espaco.services import upload_mural
 
     t = empresa["tenant"]
     col = _usuario(banco, t, "Colab", "colaborador")
@@ -1450,7 +1450,7 @@ def migration_029(banco):
 
 def test_recuperacao_de_senha(app, banco, empresa, migration_029, monkeypatch):
     import re
-    import routes.recuperacao as rec
+    import apps.usuarios.routes.recuperacao as rec
 
     email = f"rec-{secrets.token_hex(3)}@x.com"
     auth_id = "00000000-0000-0000-0000-" + secrets.token_hex(6)

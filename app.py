@@ -1,7 +1,9 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import glob
 import hashlib
+from importlib import import_module
 import logging
 import re
 import os
@@ -11,36 +13,24 @@ logging.basicConfig(level=logging.INFO, format='%(name)s %(levelname)s %(message
 for _nome in ('httpx', 'httpcore'):
     logging.getLogger(_nome).setLevel(logging.WARNING)
 
+import httpx
 from flask import Flask, g, session, render_template, request
-from src.navegacao import montar_menu, PAPEIS_ROTULO
-from src.rich_text import rich
+from apps.core.navegacao import montar_menu, PAPEIS_ROTULO
+from apps.core.rich_text import rich
 from flask_compress import Compress
+from jinja2 import ChoiceLoader, FileSystemLoader
 from flask_wtf.csrf import CSRFProtect, CSRFError
-from src.config import Config
-from routes.public import public_bp
-from routes.admin import admin_bp
-from routes.auth import auth_bp, limiter
-from routes.solicitacao import solicitacao_bp
-from routes.entrevista import entrevista_bp
-from routes.notificacao import notificacao_bp
-from routes.admissao import admissao_bp
-from routes.admissao_publica import admissao_publica_bp
-from routes.colaborador import colaborador_bp
-from routes.convite import convite_bp
-from routes.recuperacao import recuperar_bp
-from routes.espaco import espaco_bp
-from routes.feedback import feedback_bp
-from routes.pesquisa import pesquisa_bp
-from routes.grupos import grupo_bp
-from routes.teste_publico import teste_bp
-from routes.mural import mural_bp
-from routes.pdi import pdi_bp
-from routes.reuniao import reuniao_bp
-from models.notificacao import nao_lidas_em_cache
+from apps.core.config import Config
+from apps.core.limiter import limiter
+from apps.notificacoes.models.notificacao import nao_lidas_em_cache
 
-from src.sessao_cifrada import sessao_cifrada
+from apps.core.sessao_cifrada import sessao_cifrada
 
 csrf = CSRFProtect()
+
+# Módulos com rotas (apps/<modulo>/routes/__init__.py expõe BLUEPRINTS). Para criar um módulo novo, inclua-o aqui.
+MODULOS = ["publico", "painel", "vagas", "candidaturas", "empresas", "entrevistas", "solicitacoes", "usuarios", "notificacoes",
+           "admissao", "colaboradores", "espaco", "reunioes", "pdi", "feedback", "pesquisas", "testes"]
 
 # Política de segurança de conteúdo. Os scripts inline recebem um nonce por requisição
 # (CSP3: a presença do nonce faz o navegador ignorar 'unsafe-inline' em script-src),
@@ -71,6 +61,11 @@ def create_app():
     
     app = Flask(__name__)
     app.config.from_object(Config)
+
+    # Cada modulo em apps/ guarda seus templates em apps/<modulo>/templates (nomes iguais aos de antes);
+    # templates/ continua com os de base, erros e partes compartilhadas do painel.
+    pastas = [app.jinja_loader] + [FileSystemLoader(p) for p in sorted(glob.glob(os.path.join(app.root_path, "apps", "*", "templates")))]
+    app.jinja_loader = ChoiceLoader(pastas)
 
     # Só ativar com proxy real na frente (senão X-Forwarded-For é forjável); ver routes/auth.py
     if os.getenv("TRUSTED_PROXIES"):
@@ -178,31 +173,23 @@ def create_app():
     def server_error(e):
         return render_template('errors/500.html'), 500
 
-    app.register_blueprint(public_bp)
-    app.register_blueprint(admin_bp, url_prefix='/admin')
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(solicitacao_bp)
-    app.register_blueprint(entrevista_bp)
-    app.register_blueprint(notificacao_bp)
-    app.register_blueprint(admissao_bp, url_prefix='/admin/admissao')
-    app.register_blueprint(admissao_publica_bp)
-    app.register_blueprint(colaborador_bp, url_prefix='/admin/colaboradores')
-    app.register_blueprint(convite_bp)
-    app.register_blueprint(recuperar_bp)
-    app.register_blueprint(espaco_bp, url_prefix='/espaco')
-    app.register_blueprint(mural_bp, url_prefix='/mural')
-    app.register_blueprint(reuniao_bp, url_prefix='/reunioes')
-    app.register_blueprint(pdi_bp, url_prefix='/pdi')
-    app.register_blueprint(feedback_bp, url_prefix='/feedback')
-    app.register_blueprint(pesquisa_bp, url_prefix='/pesquisas')
-    app.register_blueprint(grupo_bp, url_prefix='/grupos')
-    app.register_blueprint(teste_bp)
+    @app.errorhandler(httpx.TransportError)
+    def banco_fora_do_ar(e):
+        """Sem conexão com o Supabase (DNS, rede, timeout): é passageiro, então 503 em vez de 500."""
+        logging.error("Sem conexão com o banco em %s: %s", request.path, e)
+        return render_template('errors/503.html'), 503, {'Retry-After': '30'}
+
+    for modulo in MODULOS:
+        for bp in import_module(f"apps.{modulo}.routes").BLUEPRINTS:
+            app.register_blueprint(bp)
 
     return app
 
 
 if __name__ == '__main__':
+    from apps.candidaturas.ia.agente_avaliar_cv import aquecer
     app = create_app()
+    aquecer()
     app.run(debug=Config.DEBUG, host='127.0.0.1', port=Config.PORT, use_reloader=False)
     
     

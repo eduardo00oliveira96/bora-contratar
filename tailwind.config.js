@@ -1,7 +1,7 @@
 /** Mesma configuração que antes ficava inline no base.html (CDN). */
 module.exports = {
   darkMode: 'media',
-  content: ['./templates/**/*.html', './static/js/**/*.js', './routes/**/*.py', './models/**/*.py', './services/**/*.py', './src/**/*.py'],
+  content: ['./templates/**/*.html', './static/js/**/*.js', './apps/**/*.html', './apps/**/*.py'],
   theme: {
     extend: {
       fontFamily: { sans: ['Inter', 'sans-serif'] },

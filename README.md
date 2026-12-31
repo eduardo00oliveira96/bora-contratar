@@ -82,6 +82,11 @@ JWT_SECRET=sua-chave-secreta
 # Flask
 FLASK_SECRET_KEY=sua-chave-secreta-flask
 FLASK_DEBUG=true
+
+# Hosts aceitos além de localhost (IP da rede, domínio). Outros recebem 400
+TRUSTED_HOSTS=
+# Endereço público do site: fixa o domínio dos links enviados por e-mail (obrigatório em produção, ou TRUSTED_HOSTS)
+APP_BASE_URL=
 ```
 
 ### 4. Execute a aplicação
@@ -91,6 +96,9 @@ uv run python app.py
 ```
 
 A aplicação estará disponível em `http://localhost:5000`.
+
+`app.py` usa o servidor de desenvolvimento: não o exponha. Para outras máquinas ou produção, use `wsgi.py`
+(gunicorn no Linux, waitress no Windows; ver os exemplos no arquivo), com um proxy HTTPS como o nginx na frente em produção.
 
 ### Com Docker
 
@@ -108,17 +116,16 @@ bora-contratar/
 ├── app.py                  # Entry point da aplicação Flask
 ├── pyproject.toml          # Configuração do projeto e dependências
 ├── uv.lock                 # Lockfile do UV
-├── routes/                 # Rotas Flask (endpoints)
-├── models/                 # Modelos e lógica de negócio
-├── templates/              # Templates Jinja2 (HTML)
+├── apps/                   # Módulos de domínio (estilo apps do Django) — ver apps/README.md
+│   ├── core/               #   infraestrutura compartilhada (config, auth, banco, e-mail)
+│   ├── usuarios/ vagas/ candidaturas/ entrevistas/ solicitacoes/ admissao/ ...
+│   └── <modulo>/           #   models/ routes/ services/ templates/ tests/ README.md
+├── templates/              # Só base, erros e partes compartilhadas do painel
 ├── static/                 # Assets estáticos (CSS, JS, imagens)
-├── ai/                     # Módulo de IA (Agno + OpenAI)
-├── services/               # Serviços da aplicação
-├── database/               # Configuração e migrações de banco
-├── supabase/               # Integração com Supabase
+├── supabase/               # Migrações e schema do banco
 ├── scripts/                # Scripts utilitários
-├── src/                    # Código-fonte auxiliar
 ├── docs/                   # Documentação adicional
+├── tests/                  # Testes que cruzam vários módulos
 ├── upload_curriculos/      # Diretório de uploads de currículos
 └── LICENSE                 # Licença do projeto
 ```

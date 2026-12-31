@@ -5,9 +5,9 @@ import time
 import pytest
 
 os.environ.setdefault("SECRET_KEY", "k" * 32)
-import models.feedback as fb  # noqa: E402
-import routes.solicitacao as sol  # noqa: E402
-import src.decorators as dec  # noqa: E402
+import apps.feedback.models.feedback as fb  # noqa: E402
+import apps.solicitacoes.routes.solicitacao as sol  # noqa: E402
+import apps.core.decorators as dec  # noqa: E402
 import app as A  # noqa: E402
 
 AMANHA = "2999-01-01"

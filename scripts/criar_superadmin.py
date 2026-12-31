@@ -14,7 +14,7 @@ sys.path.insert(0, BASE_DIR)
 from dotenv import load_dotenv
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-from database.conexao_supabase import get_supabase_client, TENANT_SLUG_PADRAO
+from apps.core.conexao_supabase import get_supabase_client, TENANT_SLUG_PADRAO
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "http://localhost:8000")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")

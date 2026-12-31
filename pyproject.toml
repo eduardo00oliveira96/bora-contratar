@@ -5,7 +5,7 @@ description = "Avaliador de currículos com IA para PMEs"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "agno>=2.5.5",
+    "agno>=3.3.7,<4",
     "openai>=2.24.0",
     "pymupdf>=1.27.1",
     "flask>=3.1.3",
@@ -17,6 +17,7 @@ dependencies = [
     "flask-compress>=1.26",
     "nh3>=0.3.8",
     "gunicorn>=27.0.1 ; sys_platform != 'win32'",
+    "waitress>=3.0.2 ; sys_platform == 'win32'",
 ]
 
 [dependency-groups]

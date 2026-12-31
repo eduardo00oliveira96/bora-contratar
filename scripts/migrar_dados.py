@@ -17,7 +17,7 @@ sys.stdout.reconfigure(encoding='utf-8') if hasattr(sys.stdout, 'reconfigure') e
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-from database.conexao_supabase import get_supabase_client, TENANT_SLUG_PADRAO
+from apps.core.conexao_supabase import get_supabase_client, TENANT_SLUG_PADRAO
 
 DB_PATH = os.path.join(BASE_DIR, "database", "bd_bora_contratar.db")
 UPLOAD_DIR = os.path.join(BASE_DIR, "upload_curriculos")
@@ -171,7 +171,7 @@ def main():
             buckets = client.storage.list_buckets()
             if not any(b.get('name') == BUCKET_NAME for b in buckets):
                 import requests
-                from database.conexao_supabase import SUPABASE_URL, SUPABASE_KEY
+                from apps.core.conexao_supabase import SUPABASE_URL, SUPABASE_KEY
                 headers = {'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json'}
                 requests.post(SUPABASE_URL + '/storage/v1/bucket', json={'name': BUCKET_NAME, 'public': False}, headers=headers)
                 print(f"Bucket '{BUCKET_NAME}' criado.")

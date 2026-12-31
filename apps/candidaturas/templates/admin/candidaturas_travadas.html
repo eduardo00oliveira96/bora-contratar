@@ -1,0 +1,83 @@
+﻿{% extends "admin_base.html" %}
+{% block title %}Candidaturas Travadas{% endblock %}
+
+{% block head %}
+{{ super() }}
+<style nonce="{{ csp_nonce }}">
+.ct-1{margin-top: 1.5rem}
+.ct-2{text-align:center;padding:3rem 1rem;color:var(--text-secondary)}
+.ct-3{font-size:3rem;margin-bottom:1rem}
+.ct-4{margin:0 0 .5rem;color:var(--text-primary)}
+.ct-5{margin:0}
+.ct-6{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:.75rem;padding:1rem 1.25rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:.75rem;color:#b45309}
+.ct-7{width:100%;border-collapse:collapse}
+.ct-8{border-bottom:1px solid var(--border-color);text-align:left}
+.ct-9{padding:.75rem 1rem;font-size:.75rem;text-transform:uppercase;color:var(--text-secondary);font-weight:600}
+.ct-10{padding:.75rem 1rem;font-size:.75rem;text-transform:uppercase;color:var(--text-secondary);font-weight:600;text-align:center}
+.ct-11{border-bottom:1px solid var(--border-color);transition:background .15s}
+.ct-12{padding:.85rem 1rem}
+.ct-13{font-weight:500;color:var(--text-primary)}
+.ct-14{font-size:.8rem;color:var(--text-secondary)}
+.ct-15{padding:.85rem 1rem;color:var(--text-primary)}
+.ct-16{padding:.85rem 1rem;color:var(--text-secondary);font-size:.85rem}
+.ct-17{padding:.85rem 1rem;text-align:center}
+.ct-18{background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);color:#b45309;padding:.4rem .9rem;border-radius:.5rem;font-size:.8rem;cursor:pointer;font-weight:500;transition:all .2s}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">⚠️ Candidaturas Travadas</h1>
+    <p class="page-subtitle">Candidaturas em status <strong>Pendente</strong> com currículo extraído há mais de 2h — sintoma de thread de IA encerrada pelo servidor.</p>
+  </div>
+</div>
+
+<div class="card ct-1">
+  <div class="card-body">
+    {% if not travadas %}
+      <div class="ct-2">
+        <div class="ct-3">✅</div>
+        <h3 class="ct-4">Nenhuma candidatura travada</h3>
+        <p class="ct-5">Todas as análises de IA estão processando normalmente.</p>
+      </div>
+    {% else %}
+      <div class="ct-6">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span><strong>{{ travadas|length }} candidatura(s)</strong> precisam ser reprocessadas. Clique em <em>Reprocessar</em> para reiniciar a análise de IA individualmente.</span>
+      </div>
+
+      <table class="table ct-7">
+        <thead>
+          <tr class="ct-8">
+            <th class="ct-9">Candidato</th>
+            <th class="ct-9">Vaga</th>
+            <th class="ct-9">Enviado em</th>
+            <th class="ct-10">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in travadas %}
+          <tr class="ct-11">
+            <td class="ct-12">
+              <div class="ct-13">{{ c.nome or '—' }}</div>
+              <div class="ct-14">{{ c.email_candidato or '' }}</div>
+            </td>
+            <td class="ct-15">{{ c.titulo_vaga or '—' }}</td>
+            <td class="ct-16">{{ c.created_at[:16].replace('T', ' ') if c.created_at else '—' }}</td>
+            <td class="ct-17">
+              <form method="POST" action="{{ url_for('candidaturas.reprocessar_candidatura', candidatura_id=c.id) }}" data-confirm="Reprocessar análise de IA para {{ c.nome }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-warning btn-sm ct-18">
+                  🔄 Reprocessar
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

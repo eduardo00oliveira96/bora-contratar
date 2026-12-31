@@ -1,10 +1,10 @@
 """Testes sem banco: formatos, validações e sanitização."""
 import time
 
-from src import login_tracker
-from src.json_utils import lista_de_texto
-from src.rich_text import para_texto, sanitizar
-from src.validacao import cor_hex, url_http
+from apps.core import login_tracker
+from apps.core.json_utils import lista_de_texto
+from apps.core.rich_text import para_texto, sanitizar
+from apps.core.validacao import cor_hex, url_http
 
 
 def test_lista_de_texto_aceita_json_e_repr_python():
@@ -36,7 +36,7 @@ def test_rich_text_remove_script_e_mantem_lista():
 
 def test_open_redirect_com_barra_invertida_e_recusado():
     from flask import Flask
-    from routes.auth import is_safe_url
+    from apps.usuarios.routes.auth import is_safe_url
 
     with Flask(__name__).test_request_context("/", base_url="http://app.local"):
         assert is_safe_url("/admin/vagas")
@@ -60,7 +60,7 @@ def test_bloqueio_de_login_expira(tmp_path, monkeypatch):
 
 
 def test_cpf_valido():
-    from routes.public import cpf_valido
+    from apps.publico.routes.public import cpf_valido
 
     assert cpf_valido("529.982.247-25") and cpf_valido("52998224725")
     assert not cpf_valido("111.111.111-11") and not cpf_valido("123")
@@ -68,7 +68,7 @@ def test_cpf_valido():
 
 def test_normalizar_campos_admissao():
     import pytest
-    from models.admissao_modelo import campos_padrao, normalizar_campos
+    from apps.admissao.models.admissao_modelo import campos_padrao, normalizar_campos
 
     ok = normalizar_campos([{"rotulo": " CPF ", "tipo": "anexo", "obrigatorio": 1, "id": "a1"},
                             {"rotulo": "UF", "tipo": "selecao", "opcoes": ["SP", "RJ", " "]}])
@@ -81,7 +81,7 @@ def test_normalizar_campos_admissao():
 
 
 def test_documento_pelo_conteudo_e_caminho_do_tenant():
-    from services.upload_documento import detectar_documento, url_assinada
+    from apps.admissao.services.upload_documento import detectar_documento, url_assinada
 
     assert detectar_documento(b"%PDF-1.4 x") == ("application/pdf", "pdf")
     assert detectar_documento(b"MZ\x90 executavel.pdf") is None
@@ -89,7 +89,7 @@ def test_documento_pelo_conteudo_e_caminho_do_tenant():
 
 
 def test_email_sem_link_nao_tem_botao():
-    from services.email_service import montar_corpo_email
+    from apps.core.email_service import montar_corpo_email
 
     assert "<a " not in montar_corpo_email("T", "m", "V", None, "Abrir")
     assert 'href="http://x/y"' in montar_corpo_email("T", "m", "V", "http://x/y", "Abrir")

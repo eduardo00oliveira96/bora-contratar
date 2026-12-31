@@ -1,0 +1,453 @@
+{% extends "base.html" %}
+{% block skip %}{% endblock %}
+{% block title %}Bora Contratar | Plataforma de IA para Recrutamento e Seleção de PMEs{% endblock %}
+{% block head %}
+<meta name="description" content="Plataforma de IA para o recrutamento de PMEs brasileiras: triagem de currículos com nota e análise, entrevistas em Kanban, teste comportamental, admissão digital, feedback, PDI e pesquisas de clima." />
+<meta name="keywords" content="recrutamento e seleção, vaga, contratação, talentos, processo seletivo, banco de currículos, entrevista, software rh, sistema de recrutamento, avaliação de currículos com IA, admissão digital, teste comportamental, PDI, pesquisa de clima" />
+<meta property="og:title" content="Bora Contratar | Plataforma de IA para Recrutamento e Seleção" />
+<meta property="og:description" content="Do pedido de contratação à contratação: triagem de currículos por IA, entrevistas, admissão digital e acompanhamento da equipe." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://boracontratar.com.br" />
+<meta property="og:image" content="https://boracontratar.com.br/static/og-image.png" />
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Bora Contratar",
+    "description": "Plataforma de IA para recrutamento e seleção de PMEs brasileiras",
+    "url": "https://boracontratar.com.br"
+  }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}" />
+{% endblock %}
+
+{% block layout %}
+{# Dados fictícios da cena de triagem. Os três marcados com demo= abrem a análise. #}
+{% set filas = [
+  ("entrevistar", "Entrevistar", [
+    ("MA","Marina A.",90,0), ("PH","Pedro H.",87,None), ("BS","Bruno S.",84,None),
+    ("JM","Julia M.",81,None), ("LC","Lara C.",78,None), ("DS","Diego S.",76,None)]),
+  ("banco", "Banco de talentos", [
+    ("AP","Ana P.",71,None), ("TR","Tiago R.",66,None), ("SL","Sofia L.",62,None), ("CM","Caio M.",58,None),
+    ("LR","Lívia R.",55,None), ("RT","Rafael T.",50,1), ("GB","Gustavo B.",48,None), ("HF","Helena F.",46,None)]),
+  ("nao", "Não prosseguir", [
+    ("ON","Otávio N.",42,None), ("RS","Renata S.",39,None), ("FA","Felipe A.",37,None), ("CL","Camila L.",30,2),
+    ("MV","Marcos V.",28,None), ("PD","Paula D.",25,None), ("HG","Henrique G.",22,None), ("VB","Vitória B.",19,None),
+    ("AK","André K.",16,None), ("LT","Larissa T.",12,None)])
+] %}
+
+<div class="lp">
+  <a class="lp-skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <!-- Barra do app: é a navegação da página -->
+  <header class="lp-bar" id="lpBar">
+    <a href="{{ url_for('public.index') }}" class="lp-brand" aria-label="Bora Contratar, início">
+      <span class="lp-brand__mark"><img src="{{ url_for('static', filename='Logo-maleta.png') }}" alt="" width="20" height="20" /></span>
+      <span class="lp-brand__name">Bora<em>Contratar</em></span>
+    </a>
+    <nav class="lp-tabs" aria-label="Seções">
+      <a href="#triagem" data-tab="triagem">Triagem</a>
+      <a href="#analise" data-tab="analise">Análise</a>
+      <a href="#pipeline" data-tab="pipeline">Pipeline</a>
+      <a href="#equipe" data-tab="equipe">Equipe</a>
+      <a href="#recursos" data-tab="recursos">Recursos</a>
+      <a href="#faq" data-tab="faq">Dúvidas</a>
+    </nav>
+    <div class="lp-bar__end">
+      <a href="{{ url_for('public.listar_vagas') }}" class="lp-link">Vagas abertas</a>
+      <a href="{{ url_for('auth.login') }}" class="lp-link">Entrar</a>
+      <a href="#lista-espera" class="lp-btn lp-btn--sm">Entrar na lista de espera</a>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- ============ 1. CAIXA DE ENTRADA (herói) ============ -->
+    <section class="lp-hero" id="inbox">
+      <div class="lp-hero__atmo" aria-hidden="true" data-depth="0.15"></div>
+      <div class="lp-hero__copy">
+        <p class="lp-status"><span class="lp-dot"></span> Lista de espera aberta para PMEs</p>
+        <h1 class="lp-h1">Você abre a vaga.<br /><span>A IA lê os currículos.</span></h1>
+        <p class="lp-lede">Cada candidato chega com nota de 0 a 100 e o motivo dela. Você só entrevista quem vale a pena.</p>
+        <div class="lp-hero__cta">
+          <a href="#lista-espera" class="lp-btn">Entrar na lista de espera</a>
+          <a href="#triagem" class="lp-link lp-link--arrow">Ver a IA ordenar uma pilha</a>
+        </div>
+      </div>
+
+      <div class="lp-hero__surface" role="img" aria-label="Exemplo ilustrativo: caixa de entrada de uma vaga recebendo candidaturas e a IA dando nota a um currículo">
+        <div class="lp-win" data-depth="0.35">
+          <div class="lp-win__top">
+            <span class="lp-win__crumb">Vagas <b>/</b> Analista Financeiro Pleno</span>
+            <span class="lp-chip lp-chip--good">Publicada</span>
+          </div>
+          <div class="lp-win__head">
+            <span>Candidaturas</span>
+            <span class="lp-mono" id="heroCount">5 recebidas</span>
+          </div>
+          <ul class="lp-inbox" id="heroInbox">
+            <li><span class="lp-av">PH</span><span class="lp-inbox__name">Pedro H.</span><span class="lp-score lp-score--good">87</span><span class="lp-inbox__time">agora</span></li>
+            <li><span class="lp-av">AP</span><span class="lp-inbox__name">Ana P.</span><span class="lp-score lp-score--mid">71</span><span class="lp-inbox__time">2 min</span></li>
+            <li><span class="lp-av">BS</span><span class="lp-inbox__name">Bruno S.</span><span class="lp-score lp-score--good">84</span><span class="lp-inbox__time">6 min</span></li>
+            <li><span class="lp-av">ON</span><span class="lp-inbox__name">Otávio N.</span><span class="lp-score lp-score--low">42</span><span class="lp-inbox__time">11 min</span></li>
+            <li><span class="lp-av">SL</span><span class="lp-inbox__name">Sofia L.</span><span class="lp-score lp-score--mid">62</span><span class="lp-inbox__time">18 min</span></li>
+          </ul>
+        </div>
+
+        <div class="lp-scorecard" data-depth="0.7" id="heroCard">
+          <div class="lp-scorecard__who">
+            <span class="lp-av lp-av--lg" data-h="ini">MA</span>
+            <div><b data-h="nome">Marina A.</b><small>Triagem por IA</small></div>
+          </div>
+          <div class="lp-ring">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="42" class="lp-ring__bg" />
+              <circle cx="50" cy="50" r="42" class="lp-ring__fg" data-h="ring" />
+            </svg>
+            <span class="lp-ring__n" data-h="nota">90</span>
+          </div>
+          <div class="lp-scorecard__rec"><span class="lp-chip lp-chip--good" data-h="rec">Entrevistar</span></div>
+        </div>
+
+        <div class="lp-toast" data-depth="1">
+          <span class="lp-toast__icon"><i class="fa-solid fa-inbox"></i></span>
+          <span><b>Nova candidatura</b><br />chegou pela página da vaga</span>
+        </div>
+      </div>
+      <p class="lp-note lp-hero__note">Exemplo ilustrativo com dados fictícios.</p>
+    </section>
+
+    <!-- ============ 2. A PILHA (tensão → pico) ============ -->
+    <section class="lp-sort" id="triagem" aria-labelledby="triagemTitulo">
+      <div class="lp-sort__stage">
+        <div class="lp-sort__copy">
+          <p class="lp-mono lp-sort__counter" aria-live="off"><span id="sortCount">24</span> currículos <span class="lp-sep">·</span> <span id="sortRead">24</span> lidos</p>
+          <div class="lp-sort__lines">
+            <div class="lp-sort__line" data-line="pile">
+              <h2 class="lp-h2" id="triagemTitulo">Sem triagem, toda vaga vira uma pilha.</h2>
+              <p>Ler um por um. Comparar com a vaga. Lembrar quem era quem.</p>
+            </div>
+            <div class="lp-sort__line" data-line="quiet" aria-hidden="true">
+              <p class="lp-sort__quiet">Agora deixe a IA ler.</p>
+            </div>
+            <div class="lp-sort__line" data-line="sorted">
+              <h2 class="lp-h2">Uma fila por nota. Você começa pelo topo.</h2>
+              <p>Cada currículo é comparado com os requisitos da vaga assim que chega. Clique em um destacado para ver o porquê.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-board" id="sortBoard">
+          {% for chave, titulo, cards in filas %}
+          <div class="lp-lane lp-lane--{{ chave }}">
+            <div class="lp-lane__head"><span>{{ titulo }}</span><span class="lp-mono">{{ cards|length }}</span></div>
+            <ol class="lp-lane__list">
+              {% for ini, nome, nota, demo in cards %}
+              <li class="lp-cv{% if demo is not none %} lp-cv--demo{% endif %}">
+                {% if demo is not none %}<button type="button" data-demo="{{ demo }}" aria-label="Ver por que {{ nome }} tirou {{ nota }}">{% endif %}
+                <span class="lp-av">{{ ini }}</span>
+                <span class="lp-cv__name">{{ nome }}</span>
+                <span class="lp-score lp-score--{{ 'good' if nota >= 75 else 'mid' if nota >= 45 else 'low' }}">{{ nota }}</span>
+                {% if demo is not none %}</button>{% endif %}
+              </li>
+              {% endfor %}
+            </ol>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <p class="lp-note lp-sort__note">Exemplo ilustrativo com dados fictícios.</p>
+    </section>
+
+    <!-- ============ 3. ANÁLISE (controle) ============ -->
+    <section class="lp-sec lp-analise" id="analise" aria-labelledby="analiseTitulo">
+      <div class="lp-sec__head lp-rv">
+        <h2 class="lp-h2" id="analiseTitulo">Toda nota vem com o porquê.</h2>
+        <p>Escolha um candidato e rode a análise. A IA confere cada requisito da vaga e mostra a evidência que encontrou no currículo.</p>
+      </div>
+
+      <div class="lp-demo lp-rv" id="demoApp">
+        <aside class="lp-demo__side">
+          <div class="lp-panel">
+            <p class="lp-label">Vaga de exemplo</p>
+            <p class="lp-demo__vaga">Analista Financeiro Pleno</p>
+            <ul class="lp-demo__reqlist" id="demoReqsList"></ul>
+          </div>
+          <p class="lp-label">Candidato</p>
+          <div class="lp-demo__cands" id="demoCands" role="group" aria-label="Escolha um candidato"></div>
+        </aside>
+
+        <div class="lp-panel lp-demo__main">
+          <div class="lp-demo__top">
+            <div>
+              <p class="lp-label">Currículo (trecho)</p>
+              <p class="lp-demo__nome" id="demoNome">Marina A.</p>
+            </div>
+            <button type="button" class="lp-btn lp-btn--sm" id="demoRun"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <span>Analisar com IA</span></button>
+          </div>
+          <ul class="lp-demo__cv" id="demoCv"></ul>
+          <div class="lp-demo__result">
+            <ul class="lp-demo__reqs" id="demoReqs" aria-live="polite"></ul>
+            <div class="lp-demo__score">
+              <div class="lp-ring lp-ring--lg">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" r="42" class="lp-ring__bg" />
+                  <circle cx="50" cy="50" r="42" class="lp-ring__fg" id="demoRing" />
+                </svg>
+                <span class="lp-ring__n" id="demoNota">--</span>
+              </div>
+              <span class="lp-chip" id="demoRec">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="lp-note">Demonstração com dados fictícios. Na plataforma, a análise usa o texto do currículo enviado e os requisitos da sua vaga.</p>
+    </section>
+
+    <!-- ============ 4. PIPELINE (confiança) ============ -->
+    <section class="lp-flow" id="pipeline" aria-labelledby="pipelineTitulo">
+      <div class="lp-flow__pin">
+        <div class="lp-flow__head">
+          <h2 class="lp-h2" id="pipelineTitulo">Do pedido à contratação, no mesmo lugar.</h2>
+          <ol class="lp-flow__steps" aria-hidden="true">
+            <li>Aprovar</li><li>Divulgar</li><li>Entrevistar</li><li>Contratar</li>
+            <span class="lp-flow__bar"><span id="flowBar"></span></span>
+          </ol>
+        </div>
+        <div class="lp-flow__track" id="flowTrack">
+          <article class="lp-stage">
+            <div class="lp-stage__text">
+              <h3>Aprovar a vaga</h3>
+              <p>O gestor solicita, ou usa uma ficha técnica pronta. O aprovador responde no sistema, com parecer registrado.</p>
+            </div>
+            <div class="lp-panel lp-stage__ui">
+              <p class="lp-label">Solicitação de vaga</p>
+              <dl class="lp-kv">
+                <div><dt>Cargo</dt><dd>Analista Financeiro Pleno</dd></div>
+                <div><dt>Solicitante</dt><dd>Gestor financeiro</dd></div>
+                <div><dt>Ficha técnica</dt><dd>Analista Financeiro</dd></div>
+              </dl>
+              <div class="lp-stage__row"><span class="lp-av">RH</span><span>Parecer: aprovada para abertura este mês.</span><span class="lp-chip lp-chip--good">Aprovada</span></div>
+            </div>
+          </article>
+          <article class="lp-stage">
+            <div class="lp-stage__text">
+              <h3>Divulgar</h3>
+              <p>Sua empresa ganha uma página de carreira com logo, cores e vagas abertas. Os candidatos se inscrevem por ela.</p>
+            </div>
+            <div class="lp-panel lp-stage__ui lp-career">
+              <div class="lp-career__top"><span class="lp-career__logo">SE</span><b>Sua Empresa</b><span class="lp-mono">/carreira</span></div>
+              <ul class="lp-career__jobs">
+                <li><span>Analista Financeiro Pleno</span><span class="lp-btn lp-btn--ghost lp-btn--xs" aria-hidden="true">Candidatar-se</span></li>
+                <li><span>Assistente Administrativo</span><span class="lp-btn lp-btn--ghost lp-btn--xs" aria-hidden="true">Candidatar-se</span></li>
+                <li><span>Vendedor Interno</span><span class="lp-btn lp-btn--ghost lp-btn--xs" aria-hidden="true">Candidatar-se</span></li>
+              </ul>
+            </div>
+          </article>
+          <article class="lp-stage">
+            <div class="lp-stage__text">
+              <h3>Entrevistar</h3>
+              <p>Etapas definidas por vaga, num quadro Kanban com feedback e histórico. O convite sai por e-mail, e o candidato pode responder um teste comportamental por link.</p>
+            </div>
+            <div class="lp-panel lp-stage__ui">
+              <div class="lp-kanban">
+                <div><p class="lp-label">Entrevista RH</p><span class="lp-kcard"><span class="lp-av">JM</span>Julia M.</span><span class="lp-kcard"><span class="lp-av">LC</span>Lara C.</span></div>
+                <div><p class="lp-label">Gestor</p><span class="lp-kcard lp-kcard--on"><span class="lp-av">MA</span>Marina A.</span></div>
+                <div><p class="lp-label">Proposta</p><span class="lp-kcard"><span class="lp-av">PH</span>Pedro H.</span></div>
+              </div>
+              <div class="lp-mail"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Convite enviado para Marina A. · quinta, 14h</div>
+            </div>
+          </article>
+          <article class="lp-stage">
+            <div class="lp-stage__text">
+              <h3>Contratar</h3>
+              <p>Marque quem foi contratado e inicie a admissão digital. Os bons que ficaram de fora vão para o banco de talentos.</p>
+            </div>
+            <div class="lp-panel lp-stage__ui lp-hired">
+              <span class="lp-av lp-av--lg">MA</span>
+              <b>Marina A.</b>
+              <span class="lp-chip lp-chip--good">Contratada</span>
+              <p class="lp-mono">5 candidatos movidos para o banco de talentos</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 5. EQUIPE (depois da contratação) ============ -->
+    <section class="lp-sec" id="equipe" aria-labelledby="equipeTitulo">
+      <div class="lp-sec__head lp-rv">
+        <h2 class="lp-h2" id="equipeTitulo">Contratou. E o trabalho continua aqui.</h2>
+        <p>Quem foi aprovado envia os documentos por um link e vira colaborador. A partir daí, gestor e RH acompanham tudo no mesmo sistema.</p>
+      </div>
+      <div class="lp-team">
+        <article class="lp-panel lp-team__card lp-team__card--wide lp-rv">
+          <h3>Admissão digital</h3>
+          <p>O RH monta o formulário. A pessoa confirma o CPF e envia os documentos pelo celular. O RH confere um por um e pede ajuste se faltar algo.</p>
+          <ul class="lp-team__ui">
+            <li>RG <span class="lp-chip lp-chip--good">Aprovado</span></li>
+            <li>Comprovante de residência <span class="lp-chip lp-chip--good">Aprovado</span></li>
+            <li>Foto 3x4 <span class="lp-chip lp-chip--mid">Pendente</span></li>
+          </ul>
+        </article>
+        <article class="lp-panel lp-team__card lp-team__card--wide lp-rv">
+          <h3>Reuniões 1:1 e PDI</h3>
+          <p>Pauta, combinados e plano de desenvolvimento com metas e prazos. Gestor e colaborador veem a mesma coisa.</p>
+          <ul class="lp-team__ui">
+            <li>Curso de Excel avançado <span class="lp-chip lp-chip--good">Concluída</span></li>
+            <li>Conduzir o fechamento do mês <span class="lp-chip lp-chip--mid">Em andamento</span></li>
+            <li>Apresentar os resultados <span class="lp-chip">A fazer</span></li>
+          </ul>
+        </article>
+        <article class="lp-panel lp-team__card lp-rv">
+          <h3>Ciclos de feedback</h3>
+          <p>Autoavaliação e avaliação do gestor, com prazo. O resultado é liberado quando o RH encerra o ciclo.</p>
+          <ul class="lp-team__ui">
+            <li>Autoavaliação <span class="lp-score lp-score--good">4 de 5</span></li>
+            <li>Gestor <span class="lp-score lp-score--good">5 de 5</span></li>
+          </ul>
+        </article>
+        <article class="lp-panel lp-team__card lp-rv">
+          <h3>Pesquisas de clima</h3>
+          <p>Respostas anônimas, para a empresa toda ou por área. O resultado só aparece com pelo menos 5 participantes.</p>
+          <ul class="lp-team__ui">
+            <li>Tenho orgulho de trabalhar aqui <span class="lp-score lp-score--good">4,3</span></li>
+            <li>Recebo feedback útil <span class="lp-score lp-score--mid">3,1</span></li>
+          </ul>
+        </article>
+        <article class="lp-panel lp-team__card lp-rv">
+          <h3>Mural da empresa</h3>
+          <p>Comunicados, enquetes, eventos com confirmação de presença e aniversariantes do mês.</p>
+          <ul class="lp-team__ui">
+            <li>Confraternização <span class="lp-chip lp-chip--good">18 vão</span></li>
+            <li>Novo horário da recepção <span class="lp-chip">Lido por 24</span></li>
+          </ul>
+        </article>
+      </div>
+      <p class="lp-note">Exemplos ilustrativos com dados fictícios.</p>
+    </section>
+
+    <!-- ============ 6. RECURSOS (credibilidade) ============ -->
+    <section class="lp-sec lp-ledger" id="recursos" aria-labelledby="recursosTitulo">
+      <div class="lp-ledger__head lp-rv">
+        <h2 class="lp-h2" id="recursosTitulo">O que já funciona hoje.</h2>
+        <p>E o que ainda não. Sem promessa.</p>
+      </div>
+      <dl class="lp-ledger__rows">
+        {% set recursos = [
+          ("Triagem por IA", "Nota de 0 a 100, resumo, pontos fortes, pontos de atenção e recomendação para cada currículo.", "Pronto", "good"),
+          ("Pipeline de entrevistas", "Etapas por vaga num quadro Kanban, com feedback e histórico de cada candidato.", "Pronto", "good"),
+          ("Agendamento com avisos", "Convites por e-mail para candidato e equipe, sem troca de mensagens.", "Pronto", "good"),
+          ("Teste comportamental", "15 perguntas que o candidato responde por link. O perfil aparece na ficha dele.", "Pronto", "good"),
+          ("Aprovação de vagas", "O gestor solicita e o aprovador responde no sistema, com parecer registrado.", "Pronto", "good"),
+          ("Página de carreira", "Uma página pública por empresa, com logo, cores e vagas abertas.", "Pronto", "good"),
+          ("Recusa com retorno", "Avise vários candidatos de uma vez, com modelos de e-mail da sua empresa.", "Pronto", "good"),
+          ("Admissão digital", "Formulário e documentos enviados por link, com conferência do RH.", "Pronto", "good"),
+          ("Gestão da equipe", "Reuniões 1:1, PDI, ciclos de feedback, pesquisas de clima e mural.", "Pronto", "good"),
+          ("Relatórios", "Funil geral e por vaga, no período que você escolher.", "Pronto", "good"),
+          ("Permissões por grupo", "Libere só o que cada pessoa precisa, além do papel dela.", "Pronto", "good"),
+          ("Privacidade", "O candidato aceita a Política de Privacidade. Cada empresa vê só os próprios dados.", "Pronto", "good"),
+          ("Integrações", "Ainda não. Vamos priorizar o que as primeiras empresas pedirem.", "Em breve", "mid"),
+          ("Preço", "Em definição com as primeiras empresas. Quem está na lista recebe primeiro.", "Em definição", "mid")
+        ] %}
+        {% for nome, desc, status, tom in recursos %}
+        <div class="lp-ledger__row lp-rv">
+          <dt>{{ nome }}</dt>
+          <dd>{{ desc }}</dd>
+          <dd class="lp-ledger__st"><span class="lp-chip lp-chip--{{ tom }}">{{ status }}</span></dd>
+        </div>
+        {% endfor %}
+      </dl>
+    </section>
+
+    <!-- ============ 7. DÚVIDAS ============ -->
+    <section class="lp-sec lp-faq" id="faq" aria-labelledby="faqTitulo">
+      <h2 class="lp-h2 lp-rv" id="faqTitulo">Dúvidas.</h2>
+      <div class="lp-faq__list">
+        {% set faqs = [
+          ("O que a IA faz, exatamente?", "A IA lê o texto do currículo e compara com os requisitos da vaga. Ela devolve uma nota de 0 a 100, um resumo, pontos fortes, pontos de atenção e uma recomendação: entrevistar, banco de talentos ou não prosseguir."),
+          ("A IA substitui o RH?", "Não. A IA faz a leitura inicial e organiza os candidatos. Quem decide quem avança é sempre o RH e os gestores."),
+          ("O teste comportamental elimina candidatos?", "Não. O teste mostra o perfil da pessoa (Dominância, Influência, Estabilidade e Conformidade) só como informação para o RH. Ele não reprova ninguém."),
+          ("Serve para depois da contratação?", "Sim. A admissão digital transforma o aprovado em colaborador. Depois, você acompanha reuniões 1:1, PDI, feedback, pesquisas de clima e o mural da empresa."),
+          ("As pesquisas são mesmo anônimas?", "Sim, as respostas são anônimas. E o resultado só aparece quando pelo menos 5 pessoas participam, para ninguém ser identificado."),
+          ("Meus dados e os dos candidatos estão protegidos?", "Cada empresa acessa apenas os próprios dados. O candidato aceita a Política de Privacidade ao se candidatar, e os currículos ficam guardados em armazenamento privado."),
+          ("Quanto custa?", "Os planos ainda estão em definição. Quem entra na lista de espera recebe os valores e as condições primeiro.")
+        ] %}
+        {% for q, r in faqs %}
+        <details class="lp-faq__item lp-rv">
+          <summary>{{ q }}<i class="fa-solid fa-plus" aria-hidden="true"></i></summary>
+          <p>{{ r }}</p>
+        </details>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- ============ 8. LISTA DE ESPERA (decisão) ============ -->
+    <section class="lp-close" id="lista-espera" aria-labelledby="listaTitulo">
+      <div class="lp-close__inner">
+        <p class="lp-label">Nova empresa</p>
+        <h2 class="lp-h2 lp-close__title" id="listaTitulo">Sua próxima vaga começa aqui.</h2>
+        <p class="lp-close__sub">Deixe seu e-mail. Avisamos quando abrirmos acesso, com os planos e as condições.</p>
+
+        {% set lista = request.args.get('lista') %}
+        {% if lista == 'ok' %}
+        <div role="status" class="lp-msg lp-msg--ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Pronto! Você está na lista. Entraremos em contato.</div>
+        {% elif lista == 'duplicado' %}
+        <div role="status" class="lp-msg lp-msg--info"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Esse e-mail já está na lista. Fique tranquilo!</div>
+        {% elif lista in ('invalido', 'termos', 'erro') %}
+        <div role="alert" class="lp-msg lp-msg--err"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+          {% if lista == 'invalido' %}Confira o e-mail digitado.
+          {% elif lista == 'termos' %}Aceite a Política de Privacidade para entrar na lista.
+          {% else %}Não foi possível salvar agora. Tente novamente em instantes.{% endif %}
+        </div>
+        {% endif %}
+
+        {% if lista != 'ok' %}
+        <form method="post" action="{{ url_for('public.lista_espera') }}" class="lp-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="lp-hp" aria-hidden="true">
+            <label>Não preencha este campo <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+          </div>
+          <div class="lp-form__main">
+            <label for="le-email" class="lp-sr">E-mail</label>
+            <input id="le-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="voce@empresa.com.br" class="lp-input lp-input--big" />
+            <button type="submit" class="lp-btn">Entrar na lista de espera</button>
+          </div>
+          <div class="lp-form__extra">
+            <div>
+              <label for="le-nome" class="lp-label">Nome (opcional)</label>
+              <input id="le-nome" name="nome" type="text" maxlength="120" autocomplete="name" class="lp-input" />
+            </div>
+            <div>
+              <label for="le-empresa" class="lp-label">Empresa (opcional)</label>
+              <input id="le-empresa" name="empresa" type="text" maxlength="120" autocomplete="organization" class="lp-input" />
+            </div>
+          </div>
+          <label class="lp-check">
+            <input type="checkbox" name="aceito_termos" value="1" required />
+            <span>Concordo em receber contato sobre o lançamento e li a <a href="{{ url_for('public.privacidade') }}">Política de Privacidade</a>.</span>
+          </label>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-foot">
+    <span class="lp-brand__name">Bora<em>Contratar</em></span>
+    <nav aria-label="Rodapé">
+      <a href="{{ url_for('public.listar_vagas') }}">Vagas abertas</a>
+      <a href="{{ url_for('public.termos') }}">Termos de Uso</a>
+      <a href="{{ url_for('public.privacidade') }}">Privacidade</a>
+      <a href="{{ url_for('auth.login') }}">Entrar</a>
+    </nav>
+    <p>&copy; 2026 Bora Contratar Tecnologia LTDA.</p>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
+{% endblock %}

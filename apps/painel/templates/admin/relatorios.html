@@ -1,0 +1,83 @@
+{% extends "admin_base.html" %}
+{% block title %}Relatórios do funil | Bora Contratar{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+    <i class="fa-solid fa-chart-line text-brand-500"></i> Relatórios do funil
+  </h1>
+  <form method="get" class="flex items-center gap-2">
+    <label for="periodo" class="text-sm text-slate-600 dark:text-slate-300">Período</label>
+    <select id="periodo" name="periodo" data-auto-submit
+            class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 px-3 py-2">
+      {% for valor, rotulo in [('30','Últimos 30 dias'),('90','Últimos 90 dias'),('365','Último ano'),('todos','Todo o período')] %}
+      <option value="{{ valor }}" {{ 'selected' if valor == periodo }}>{{ rotulo }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="px-3 py-2 text-sm rounded-lg bg-brand-600 text-white">Aplicar</button></noscript>
+  </form>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  {% for rotulo, valor in [('Tempo médio para contratar', (r.tempo_medio ~ ' dias') if r.tempo_medio is not none else '—'),
+                           ('Reprovados', r.reprovados), ('No banco de talentos', r.banco_talentos),
+                           ('Candidaturas no período', r.funil[0].qtd)] %}
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
+    <p class="text-xs text-slate-500 dark:text-slate-400">{{ rotulo }}</p>
+    <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ valor }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 mb-6" aria-labelledby="h-funil">
+  <h2 id="h-funil" class="text-sm font-bold text-slate-900 dark:text-white mb-4">Funil de contratação</h2>
+  {% if r.funil[0].qtd == 0 %}
+  <p class="text-sm text-slate-500 dark:text-slate-400">Nenhuma candidatura neste período.</p>
+  {% else %}
+  <ul class="space-y-3">
+    {% for e in r.funil %}
+    <li>
+      <div class="flex justify-between text-sm mb-1">
+        <span class="text-slate-700 dark:text-slate-200">{{ e.rotulo }}</span>
+        <span class="text-slate-600 dark:text-slate-300"><strong>{{ e.qtd }}</strong> · {{ e.pct }}%</span>
+      </div>
+      <div class="h-3 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden" role="presentation">
+        <div class="h-full rounded-full bg-brand-500" data-w="{{ e.pct }}"></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="text-xs text-slate-500 dark:text-slate-400 mt-4">"Chegaram às entrevistas" conta quem está aprovado para entrevistas ou contratado; quem foi reprovado depois de entrevistar aparece em Reprovados.</p>
+  {% endif %}
+</section>
+
+<section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-x-auto" aria-labelledby="h-vagas">
+  <h2 id="h-vagas" class="text-sm font-bold text-slate-900 dark:text-white p-5 pb-3">Por vaga</h2>
+  <table class="w-full text-sm">
+    <thead class="text-left text-xs text-slate-500 dark:text-slate-400">
+      <tr>
+        <th scope="col" class="px-5 py-2">Vaga</th>
+        <th scope="col" class="px-3 py-2 text-right">Candidaturas</th>
+        <th scope="col" class="px-3 py-2 text-right">Entrevistas</th>
+        <th scope="col" class="px-3 py-2 text-right">Contratados</th>
+        <th scope="col" class="px-3 py-2 text-right">Nota média</th>
+        <th scope="col" class="px-5 py-2 text-right">Dias até contratar</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-200">
+      {% for v in r.vagas %}
+      <tr>
+        <td class="px-5 py-2.5"><a class="text-brand-600 hover:text-brand-700 dark:text-brand-300 font-medium" href="{{ url_for('vagas.vaga_candidatos', id=v.id) }}">{{ v.titulo }}</a></td>
+        <td class="px-3 py-2.5 text-right">{{ v.candidaturas }}</td>
+        <td class="px-3 py-2.5 text-right">{{ v.entrevistas }}</td>
+        <td class="px-3 py-2.5 text-right">{{ v.contratados }}</td>
+        <td class="px-3 py-2.5 text-right">{{ v.nota_media if v.nota_media is not none else '—' }}</td>
+        <td class="px-5 py-2.5 text-right">{{ v.dias_contratar if v.dias_contratar is not none else '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="px-5 py-6 text-center text-slate-500 dark:text-slate-400">Nenhuma vaga com candidaturas no período.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
